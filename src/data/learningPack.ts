@@ -70,7 +70,7 @@ const CONCEPTS: Array<{ match: RegExp; concept: Concept }> = [
     mistakes:["Drawing boundaries after the breakout.","Calling any two highs a double top before the neckline breaks.","Ignoring a nearby opposing level or invalidation."],
     drill:"Mark one reversal, one continuation and one bilateral pattern. Record trigger, invalidation and target logic before viewing the outcome."
   }},
-  {match:/market structure|trend|bos|choch|swing|internal|external|support and resistance|liquidity|dealing range|premium|discount|daily bias/i, concept:{
+  {match:/market structure|trend|bos|choch|swing|internal|external|support and resistance|daily bias/i, concept:{
     explanation:"Market structure describes the sequence of meaningful swing highs and lows. Higher highs and higher lows commonly describe an uptrend; lower highs and lower lows commonly describe a downtrend. A break of structure (BOS) is often used for a break in the direction of an established swing sequence, while change of character (CHoCH) is often used for an initial break against it. State the swing and candle-close rules you use.",
     steps:["Choose the higher timeframe that defines the wider context.","Mark meaningful external swing highs and lows.","Describe whether price is trending or ranging.","Identify the exact swing whose break would confirm continuation or challenge the trend.","Use a lower timeframe for execution only after the higher-timeframe scenario is clear."],
     example:"On hypothetical XAUUSD H1, price forms a higher high and holds a higher low. A close above the prior high may be bullish BOS; a later close below the protected higher low may signal a bearish CHoCH under the chosen rules.",
@@ -78,7 +78,7 @@ const CONCEPTS: Array<{ match: RegExp; concept: Concept }> = [
     mistakes:["Mixing swing points from different timeframes.","Calling every wick a BOS.","Changing the definition of a protected swing after the fact."],
     drill:"Label external and internal swings on H4, H1 and M15. Write which timeframe sets bias, setup location and entry trigger."
   }},
-  {match:/indicator|moving average|macd|rsi|stochastic|cci|williams|bollinger|atr|keltner|donchian|ichimoku|parabolic|supertrend|adx|volume|obv|vwap|divergence/i, concept:{
+  {match:/indicator|moving average|macd|rsi|stochastic|cci|williams|bollinger|atr|keltner|donchian|ichimoku|parabolic|supertrend|adx|volume|obv|vwap/i, concept:{
     explanation:"An indicator transforms price, volume or other inputs into a derived series. Indicators commonly describe trend, momentum, volatility or participation. They summarize information already present in their inputs; they do not provide certainty or replace price structure. Know what is calculated, how it responds and when it tends to fail.",
     steps:["Identify the data and lookback used by the indicator.","Define the one job it has in the trading plan.","Check the market condition where its output is meaningful.","Compare its signal with price structure and nearby levels.","Test the complete rule set, including costs and losing examples."],
     example:"If XAUUSD RSI reads 74 during a strong rally, it describes elevated recent momentum, not an automatic short. A trader waits for price structure to weaken before changing bias.",
@@ -180,6 +180,54 @@ const QUESTION_BANKS: Record<number, Array<Omit<SeedQuestion,"sort_order">>> = {
 };
 
 function getConcept(title: string, section: number): Concept {
+  if (/glossary|reference table|reference guide/i.test(title)) return {
+    explanation:"A reference chapter standardizes the language and rules used throughout the course. A useful entry names the concept, lists the observable criteria, states the context where it may matter, and records confirmation and invalidation. A glossary defines terms without promising that a setup will work.",
+    steps:["Write a short definition using observable chart language.","List the exact criteria and any timeframe assumptions.","Add a confirmation rule and an invalidation rule.","Include a counterexample so the definition is not stretched to fit every chart."],
+    example:"For a bullish FVG, a reference entry records the first candle's high, the third candle's low, the non-overlap condition, the midpoint if used, and what price behavior would invalidate the trade idea.",
+    limits:"Different trading educators may use similar terms with different definitions. Follow one consistent rule set and document it.",
+    mistakes:["Mixing two definitions under one label.","Recording only successful chart examples.","Treating a quick reference as a substitute for risk planning."],
+    drill:"Build a one-page reference card for the chapter with definition, criteria, context, confirmation, invalidation and one failure example."
+  };
+  if (/common mistakes|mistakes/i.test(title)) return {
+    explanation:"A mistake review compares the written setup rules with the actual decision. Separate an analytical error (the setup did not qualify), an execution error (the setup qualified but the trade was managed incorrectly) and a normal losing result (the rules were followed but the market did not move as expected).",
+    steps:["Read the original plan before reviewing the outcome.","Check whether every entry condition was present at the decision point.","Check position size, stop placement and exit management.","Label the error without changing the original rules after the fact.","Choose one process improvement to test on future examples."],
+    example:"A trader enters an XAUUSD pattern before the candle closes, even though the plan requires a confirmed close. The loss is linked to an execution error: the entry rule was not followed.",
+    limits:"One or two trades cannot establish whether a strategy has an edge. Review a meaningful sample and include skipped trades and losing examples.",
+    mistakes:["Changing the rules to make a past trade look valid.","Calling every loss a mistake.","Ignoring process errors after a winning trade."],
+    drill:"Audit ten historical trades and classify each as valid win, valid loss, analytical error or execution error."
+  };
+  if (/risk management|trading plan|trade management|analysis routine|daily routine/i.test(title)) return {
+    explanation:"A trading plan turns a chart idea into a controlled decision. It states the market condition, setup criteria, entry trigger, invalidation, position size, maximum account risk, target logic and no-trade conditions. Risk is calculated before the trade, not after it begins moving.",
+    steps:["Define the setup and the evidence required before entry.","Choose the technical invalidation level.","Calculate the stop distance and position size for the pre-set risk limit.","Check spread, volatility, session and nearby obstacles.","Record the plan and do not widen risk to rescue a failed idea."],
+    example:"If an illustrative XAUUSD setup has a stop 4 dollars away, size the position so a stop-out loses no more than the amount allowed by the trading plan. The exact lot size depends on the broker's contract specification and account currency.",
+    limits:"Leverage magnifies gains and losses. Contract size, tick value, margin and spread differ by broker and product; confirm the platform specification before calculating a position.",
+    mistakes:["Choosing lot size before deciding the stop.","Moving the stop farther away after entry.","Trading through abnormal spreads or major releases without a plan."],
+    drill:"Write a one-page plan with setup, trigger, invalidation, risk cap, target, session filter and a clear no-trade rule."
+  };
+  if (/example trades|full example|step by step|five setups|six setups/i.test(title)) return {
+    explanation:"A worked trade is a replay exercise, not a signal. It should show what the chart looked like before entry, which criteria were satisfied, what remained uncertain and where the idea would be invalidated. Do not use information that appeared after entry to justify the original decision.",
+    steps:["Freeze the chart at the moment the setup first appears.","Mark the context, relevant level and setup criteria.","Define the trigger, entry, stop, target and position size.","Write what would make you skip the trade.","Replay the next candles and compare the result with the original plan."],
+    example:"On a historical XAUUSD chart, mark a prior swing level, wait for the pattern or structure trigger defined in the lesson, calculate the invalidation distance and then replay forward. Note whether the plan was followed regardless of outcome.",
+    limits:"A single example cannot establish a win rate or guarantee future performance. Keep a sample that includes failed and missed setups.",
+    mistakes:["Showing only ideal winning charts.","Moving the entry or stop after seeing the outcome.","Confusing a good decision with a profitable result."],
+    drill:"Create three annotated chart replays: one valid winner, one valid loss and one setup that should have been skipped."
+  };
+  if (/context is everything/i.test(title)) return {
+    explanation:"Context is the combination of market structure, trend, location, volatility, timeframe and nearby levels. A familiar candle or pattern can mean different things depending on where it forms. Location and preceding movement come before naming the formation.",
+    steps:["Identify whether the market is trending or ranging on the higher timeframe.","Mark the nearest meaningful support, resistance and swing extremes.","Check whether the pattern is with or against the dominant move.","Consider session and volatility conditions.","Wait for confirmation and set invalidation before entry."],
+    example:"A hammer-shaped candle at a clearly marked support area after a decline deserves closer study than the same shape in the middle of a tight range. It still requires confirmation.",
+    limits:"Context does not remove uncertainty. Several factors can conflict, and a no-trade decision is valid.",
+    mistakes:["Treating pattern names as independent signals.","Using only the execution timeframe.","Adding confluences after price has already moved."],
+    drill:"Find the same candle pattern in two locations and compare the surrounding trend, level and follow-through."
+  };
+  if (/continuation|real trading|systems|combine indicators/i.test(title)) return {
+    explanation:"A continuation or combined-method lesson is about keeping each tool in a clearly defined role. First identify the existing directional context, then the pause or condition being studied, then the trigger that would show the original move is resuming. If the evidence is mixed, wait rather than forcing a setup.",
+    steps:["Define the prior move and the market condition.","Mark the consolidation, signal or tool reading precisely.","Specify what confirms continuation and what invalidates it.","Check target space and risk before entry.","Review both successful and failed examples."],
+    example:"During a hypothetical XAUUSD H1 uptrend, price pauses in a contained range. A close above the range can support continuation; a break beneath the impulse base challenges the idea.",
+    limits:"A continuation pattern can fail or transition into a range. Indicators and patterns should be tested under different market conditions.",
+    mistakes:["Assuming every pause continues the prior trend.","Combining many correlated tools.","Ignoring the invalidation level."],
+    drill:"Replay several trend pauses and record which ones continued, failed or became ranges using the same rules."
+  };
   const found = CONCEPTS.find(item => item.match.test(title));
   if (found) return found.concept;
   const fallback = [
