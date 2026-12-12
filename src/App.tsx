@@ -127,7 +127,7 @@ export default function App() {
   };
   const importCurriculum = async () => {
     if (!supabase || !user) return;
-    const existing = new Set(lessons.map((item) => `${item.module_name}::${item.title}`));
+    const existing = new Set(lessons.map((item) => `${item.module_name}::${item.lesson_number}`));
     const rows = CURRICULUM_SECTIONS.flatMap((section) =>
       section.chapters.map((chapter, index) => ({
         title: chapter.title,
@@ -138,7 +138,7 @@ export default function App() {
         is_published: false,
         created_by: user.id
       }))
-    ).filter((item) => !existing.has(`${item.module_name}::${item.title}`));
+    ).filter((item) => !existing.has(`${item.module_name}::${item.lesson_number}`));
 
     if (rows.length === 0) {
       setNotice("The eight-section curriculum is already in your library.");
@@ -181,9 +181,9 @@ export default function App() {
   if (!profile) return <div className="loading"><span className="logo-mark">TC</span><h2>Preparing your member profile</h2><p>Refresh after the account profile has initialized.</p><button className="button primary" onClick={() => void refresh()}>Refresh profile</button><button className="button quiet" onClick={() => void signOut()}>Sign out</button></div>;
 
   const pending = requests.filter((r) => r.status === "pending").length;
-  const existingCurriculumKeys = new Set(lessons.map((item) => `${item.module_name}::${item.title}`));
+  const existingCurriculumKeys = new Set(lessons.map((item) => `${item.module_name}::${item.lesson_number}`));
   const missingCurriculumCount = CURRICULUM_SECTIONS.reduce((total, section) =>
-    total + section.chapters.filter((chapter) => !existingCurriculumKeys.has(`${moduleNameFor(section)}::${chapter.title}`)).length, 0);
+    total + section.chapters.filter((chapter, index) => !existingCurriculumKeys.has(`${moduleNameFor(section)}::${index + 1}`)).length, 0);
   return <div className="app-shell">
     <header className="topbar"><a className="wordmark" href="#"><span className="logo-mark small">TC</span><span><b>THE TRADE</b><small>COLLECTIVE</small></span></a><div className="topbar-user"><span>{profile.display_name || user.email}</span>{profile.role === "admin" && <span className="admin-chip"><ShieldCheck size={13}/> ADMIN</span>}<button className="icon-button" onClick={() => void signOut()} aria-label="Sign out"><LogOut size={17}/></button></div></header>
     <main className="container">
