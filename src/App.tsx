@@ -183,7 +183,7 @@ export default function App() {
   const pending = requests.filter((r) => r.status === "pending").length;
   const existingCurriculumKeys = new Set(lessons.map((item) => `${item.module_name}::${item.lesson_number}`));
   const missingCurriculumCount = CURRICULUM_SECTIONS.reduce((total, section) =>
-    total + section.chapters.filter((chapter, index) => !existingCurriculumKeys.has(`${moduleNameFor(section)}::${index + 1}`)).length, 0);
+    total + section.chapters.filter((_, index) => !existingCurriculumKeys.has(`${moduleNameFor(section)}::${index + 1}`)).length, 0);
   return <div className="app-shell">
     <header className="topbar"><a className="wordmark" href="#"><span className="logo-mark small">TC</span><span><b>THE TRADE</b><small>COLLECTIVE</small></span></a><div className="topbar-user"><span>{profile.display_name || user.email}</span>{profile.role === "admin" && <span className="admin-chip"><ShieldCheck size={13}/> ADMIN</span>}<button className="icon-button" onClick={() => void signOut()} aria-label="Sign out"><LogOut size={17}/></button></div></header>
     <main className="container">
