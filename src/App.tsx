@@ -26,7 +26,7 @@ type QuizQuestionRow = {
 };
 type StudentQuizQuestion = { id: string; question: string; options: { value: string; label: string }[] };
 type StudentQuizData = { quiz_id: string; title: string; pass_percentage: number; questions: StudentQuizQuestion[] };
-type QuizResult = { score: number; correct_count: number; total_questions: number; pass_percentage: number; passed: boolean };
+type QuizResult = { score: number; correct_count: number; total_questions: number; pass_percentage: number; passed: boolean; review?: Array<{ question_id: string; question: string; chosen_option: string; correct_option: string; is_correct: boolean; explanation: string }> };
 type LessonMaterial = { content_md?: string | null; video_script?: string | null; video_url?: string | null; visual_type?: string; visual_caption?: string | null };
 
 export default function App() {
@@ -700,6 +700,14 @@ function Student({profile, lessons, onRefresh}: {profile: Profile; lessons: Less
         <div className="quiz-take-options">{question.options.map((option) => <label className={`quiz-take-option ${answers[question.id] === option.value ? "selected" : ""}`} key={option.value}><input type="radio" name={question.id} value={option.value} checked={answers[question.id] === option.value} disabled={Boolean(quizResult)} onChange={() => setAnswers({ ...answers, [question.id]: option.value })}/><span>{option.value}. {option.label}</span></label>)}</div>
       </div>)}
       {quizResult && <div className={`quiz-result ${quizResult.passed ? "passed" : "retry"}`}><strong>{quizResult.passed ? "Checkpoint passed!" : "Not quite — try again."}</strong><span>Score: {quizResult.score}% · {quizResult.correct_count}/{quizResult.total_questions} correct · Passing score: {quizResult.pass_percentage}%</span><p>{quizResult.passed ? "The next lesson is now unlocked." : "Review the lesson notes and retake the quiz. Your progress is saved when you pass."}</p></div>}
+      {quizResult?.review && <div className="quiz-answer-review">
+        <h3>Answer review</h3>
+        {quizResult.review.map((item, index) => <div className={`quiz-answer-item ${item.is_correct ? "right" : "wrong"}`} key={item.question_id}>
+          <b>{index + 1}. {item.question}</b>
+          <small>Your answer: {item.chosen_option} · Correct answer: {item.correct_option}</small>
+          <p>{item.explanation}</p>
+        </div>)}
+      </div>}
       <div className="quiz-submit-row">
         <small className="muted">{Object.keys(answers).length} of {quiz.questions.length} answered</small>
         {quizResult && !quizResult.passed && <button className="button quiet" type="button" onClick={() => { setAnswers({}); setQuizResult(null); }}>Try again</button>}
