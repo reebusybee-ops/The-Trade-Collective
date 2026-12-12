@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, Pause, Play, Square } from "lucide-react";
+import { Pause, Play, Square } from "lucide-react";
 
 export type LessonVisualType = "candles" | "patterns" | "structure" | "indicators" | "elliott" | "order-block" | "liquidity" | "smc";
 
@@ -40,7 +40,7 @@ export function LessonIllustration({ type, caption }: { type?: string; caption?:
       </g>}
       {visual === "elliott" && <g fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
         <path d="M65 235 L170 155 L235 185 L345 75 L415 122 L545 38 L620 96 L690 70" stroke="#a99aff"/>
-        {[[65,235,"0"],[170,155,"1"],[235,185,"2"],[345,75,"3"],[415,122,"4"],[545,38,"5"]].map(p=><g key={p[2]}><circle cx={p[0]} cy={p[1]} r="6" fill="#79d6b0" stroke="none"/><text x={p[0]-4} y={p[1]-15} fill="currentColor" fontSize="14">{p[2]}</text></g>)}
+        {([[65,235,"0"],[170,155,"1"],[235,185,"2"],[345,75,"3"],[415,122,"4"],[545,38,"5"]] as [number,number,string][]).map(p=><g key={p[2]}><circle cx={p[0]} cy={p[1]} r="6" fill="#79d6b0" stroke="none"/><text x={p[0]-4} y={p[1]-15} fill="currentColor" fontSize="14">{p[2]}</text></g>)}
         <text x="60" y="276" fill="currentColor" stroke="none" fontSize="14">Possible motive-wave illustration; counts need invalidation</text>
       </g>}
       {visual === "order-block" && <g>
