@@ -1,16 +1,29 @@
 # The Trade Collective
 
-A premium trading education platform for members of The Trade Collective.
+A premium trading education membership portal with referral-based access control.
 
-## Status
-The repository foundation is being initialized. Planned stack: React, TypeScript, Vite, Tailwind CSS, and Supabase.
+## What is in this repository
 
-## Core workflow
-1. Visitors create an account or log in.
-2. Members submit their VT Markets UID/referral details for review.
-3. An administrator independently verifies referral attribution and approves or rejects the application.
-4. Only approved members can access protected lessons and learning resources.
+- React + TypeScript + Vite application foundation
+- Supabase email/password sign-up and sign-in
+- Automatic member profile provisioning
+- VT Markets UID submission and manual referral verification workflow
+- Admin review interface for approving or rejecting membership requests
+- Admin lesson drafting and publishing
+- Protected lesson visibility enforced by Supabase Row Level Security
+- GitHub Actions build workflow
 
-A UID submission is not proof of referral attribution. Never request or store a broker password. Membership status and admin privileges must be enforced server-side and with Supabase Row Level Security, not only hidden in the UI.
+## Getting started
 
-See `SETUP.md` for configuration and implementation milestones.
+Read [SETUP.md](./SETUP.md) for Supabase project configuration, SQL migration, admin promotion, and local development instructions.
+
+## Security notes
+
+- VT Markets UID submission is not automatic proof of referral attribution. Verify membership independently before approving.
+- Never request broker passwords, trading passwords, OTPs, or other account credentials.
+- Never expose Supabase service-role/secret keys in frontend code or `VITE_*` variables.
+- Admin roles are assigned manually by the project owner; they cannot be self-selected during public registration.
+
+## Current scope
+
+This is the initial working portal foundation. The structured curriculum, chart lab, quizzes, assessments, videos, and downloadable lesson resources still need to be populated and tested before the platform is considered launch-ready.
