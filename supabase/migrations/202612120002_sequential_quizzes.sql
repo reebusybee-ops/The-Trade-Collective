@@ -1,6 +1,12 @@
 -- The Trade Collective: sequential lesson unlocks and server-graded quizzes
 -- Run once in Supabase SQL Editor after the initial schema migration.
 
+alter table public.lessons
+  add column if not exists video_script text,
+  add column if not exists video_url text,
+  add column if not exists visual_type text not null default 'candles',
+  add column if not exists visual_caption text;
+
 create table if not exists public.lesson_quizzes (
   id uuid primary key default gen_random_uuid(),
   lesson_id uuid not null unique references public.lessons(id) on delete cascade,
@@ -174,7 +180,9 @@ begin
   end if;
 
   select jsonb_build_object(
-    'id', id, 'title', title, 'summary', summary, 'content_md', content_md
+    'id', id, 'title', title, 'summary', summary, 'content_md', content_md,
+    'video_script', video_script, 'video_url', video_url,
+    'visual_type', visual_type, 'visual_caption', visual_caption
   ) into v_result
   from public.lessons
   where id = p_lesson_id and is_published = true;
