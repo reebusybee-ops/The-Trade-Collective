@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, Clock3, GraduationCap, LockKeyhole, LogOut, ShieldCheck, Users, XCircle } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { CURRICULUM_SECTIONS, moduleNameFor } from "./data/curriculum";
 
 type Profile = { id: string; email: string; display_name: string | null; role: "student" | "admin"; membership_status: "not_submitted" | "pending" | "approved" | "rejected" };
 type AccessRequest = { id: string; user_id: string; vt_uid: string; status: "pending" | "approved" | "rejected"; admin_note: string | null; created_at: string; reviewed_at: string | null };
@@ -29,6 +30,8 @@ export default function App() {
   const [lessonModule, setLessonModule] = useState("Session 1");
   const [lessonNumber, setLessonNumber] = useState("1");
   const [lessonContent, setLessonContent] = useState("");
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  const [editingLessonTitle, setEditingLessonTitle] = useState("");
 
   const loadData = useCallback(async (current: User) => {
     if (!supabase) return;
@@ -122,6 +125,48 @@ export default function App() {
     else { setNotice("Lesson saved as an unpublished draft."); setLessonTitle(""); setLessonSummary(""); setLessonContent(""); await loadData(user); }
     setBusy(false);
   };
+  const importCurriculum = async () => {
+    if (!supabase || !user) return;
+    const existing = new Set(lessons.map((item) => `${item.module_name}::${item.title}`));
+    const rows = CURRICULUM_SECTIONS.flatMap((section) =>
+      section.chapters.map((chapter, index) => ({
+        title: chapter.title,
+        summary: null,
+        module_name: moduleNameFor(section),
+        lesson_number: index + 1,
+        content_md: null,
+        is_published: false,
+        created_by: user.id
+      }))
+    ).filter((item) => !existing.has(`${item.module_name}::${item.title}`));
+
+    if (rows.length === 0) {
+      setNotice("The eight-section curriculum is already in your library.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    const { error: e1 } = await supabase.from("lessons").insert(rows);
+    if (e1) setError(e1.message);
+    else {
+      setNotice(`Imported ${rows.length} chapter titles as unpublished drafts. You can now rename any title and add lesson notes before publishing.`);
+      await loadData(user);
+    }
+    setBusy(false);
+  };
+  const saveLessonTitle = async (item: Lesson) => {
+    if (!supabase || !user) return;
+    const title = editingLessonTitle.trim();
+    if (!title) { setError("Lesson title cannot be empty."); return; }
+    setBusy(true); setError(""); setNotice("");
+    const { error: e1 } = await supabase.from("lessons").update({ title }).eq("id", item.id);
+    if (e1) setError(e1.message);
+    else {
+      setNotice("Lesson title updated.");
+      setEditingLessonId(null); setEditingLessonTitle("");
+      await loadData(user);
+    }
+    setBusy(false);
+  };
   const togglePublish = async (item: Lesson) => {
     if (!supabase || !user) return;
     setBusy(true);
@@ -136,6 +181,9 @@ export default function App() {
   if (!profile) return <div className="loading"><span className="logo-mark">TC</span><h2>Preparing your member profile</h2><p>Refresh after the account profile has initialized.</p><button className="button primary" onClick={() => void refresh()}>Refresh profile</button><button className="button quiet" onClick={() => void signOut()}>Sign out</button></div>;
 
   const pending = requests.filter((r) => r.status === "pending").length;
+  const existingCurriculumKeys = new Set(lessons.map((item) => `${item.module_name}::${item.title}`));
+  const missingCurriculumCount = CURRICULUM_SECTIONS.reduce((total, section) =>
+    total + section.chapters.filter((chapter) => !existingCurriculumKeys.has(`${moduleNameFor(section)}::${chapter.title}`)).length, 0);
   return <div className="app-shell">
     <header className="topbar"><a className="wordmark" href="#"><span className="logo-mark small">TC</span><span><b>THE TRADE</b><small>COLLECTIVE</small></span></a><div className="topbar-user"><span>{profile.display_name || user.email}</span>{profile.role === "admin" && <span className="admin-chip"><ShieldCheck size={13}/> ADMIN</span>}<button className="icon-button" onClick={() => void signOut()} aria-label="Sign out"><LogOut size={17}/></button></div></header>
     <main className="container">
@@ -152,7 +200,9 @@ export default function App() {
             {r.status === "pending" && <div className="review-actions"><input aria-label="Admin review note" value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="Optional note"/><button className="button approve" disabled={busy} onClick={() => void review(r, "approved")}><CheckCircle2 size={15}/> Approve</button><button className="button reject" disabled={busy} onClick={() => void review(r, "rejected")}><XCircle size={15}/> Reject</button></div>}
           </div>)}
         </div>
-        <div className="section-title"><div><span className="eyebrow">CONTENT MANAGEMENT</span><h2>Add a lesson</h2></div></div>
+        <div className="section-title"><div><span className="eyebrow">CONTENT MANAGEMENT</span><h2>Build the learning library</h2></div><button type="button" className="button primary" disabled={busy || missingCurriculumCount === 0} onClick={() => void importCurriculum()}>{busy ? "Working…" : `Import ${missingCurriculumCount} chapter titles`} <ArrowRight size={15}/></button></div>
+        <p className="muted curriculum-note">Import the eight course sections from your references. All chapters start as unpublished drafts. You can rename each title, add notes and learning materials, then publish when ready.</p>
+        <div className="section-title"><div><span className="eyebrow">CUSTOM CONTENT</span><h2>Add an individual lesson</h2></div></div>
         <form className="surface lesson-form" onSubmit={saveLesson}>
           <label>Lesson title<input value={lessonTitle} onChange={(e) => setLessonTitle(e.target.value)} required placeholder="e.g. Understanding Market Structure"/></label>
           <div className="form-row"><label>Module<input value={lessonModule} onChange={(e) => setLessonModule(e.target.value)} required/></label><label>Lesson number<input type="number" min="1" value={lessonNumber} onChange={(e) => setLessonNumber(e.target.value)} required/></label></div>
@@ -160,8 +210,18 @@ export default function App() {
           <label>Lesson notes / content<textarea rows={7} value={lessonContent} onChange={(e) => setLessonContent(e.target.value)} placeholder="Write lesson text here. You can add structured notes and examples."/></label>
           <button className="button primary" disabled={busy}>Save as draft <ArrowRight size={16}/></button>
         </form>
-        <div className="section-title"><div><span className="eyebrow">PUBLISHING</span><h2>Learning library</h2></div></div>
-        <div className="surface">{lessons.length === 0 ? <p className="empty">No lessons have been added yet.</p> : lessons.map((l) => <div className="library-row" key={l.id}><div><b>{l.lesson_number.toString().padStart(2, "0")} · {l.title}</b><small>{l.module_name}</small></div><button className={"button " + (l.is_published ? "reject" : "approve")} disabled={busy} onClick={() => void togglePublish(l)}>{l.is_published ? "Unpublish" : "Publish"}</button></div>)}</div>
+        <div className="section-title"><div><span className="eyebrow">PUBLISHING & EDITING</span><h2>Learning library</h2></div><span className="count">{lessons.length} CHAPTERS</span></div>
+        <AdminLibrary
+          lessons={lessons}
+          busy={busy}
+          editingLessonId={editingLessonId}
+          editingLessonTitle={editingLessonTitle}
+          setEditingLessonTitle={setEditingLessonTitle}
+          onStartEdit={(item) => { setEditingLessonId(item.id); setEditingLessonTitle(item.title); }}
+          onCancelEdit={() => { setEditingLessonId(null); setEditingLessonTitle(""); }}
+          onSaveTitle={saveLessonTitle}
+          onTogglePublish={togglePublish}
+        />
       </section> : profile.membership_status === "approved" ? <Student profile={profile} lessons={lessons} /> : <Verification profile={profile} latest={latestRequest} uid={uid} setUid={setUid} submit={submitUid} busy={busy}/>}
     </main>
   </div>;
@@ -170,6 +230,54 @@ export default function App() {
 function Stat({ label, value }: {label: string; value: number}) {
   return <div className="surface stat"><small>{label}</small><strong>{value.toString().padStart(2, "0")}</strong></div>;
 }
+function AdminLibrary(props: {
+  lessons: Lesson[];
+  busy: boolean;
+  editingLessonId: string | null;
+  editingLessonTitle: string;
+  setEditingLessonTitle: (value: string) => void;
+  onStartEdit: (item: Lesson) => void;
+  onCancelEdit: () => void;
+  onSaveTitle: (item: Lesson) => void;
+  onTogglePublish: (item: Lesson) => void;
+}) {
+  if (props.lessons.length === 0) return <div className="surface"><p className="empty">No lessons have been added yet. Import the eight-section curriculum above to begin.</p></div>;
+  const ordered = [...props.lessons].sort((a, b) => a.module_name.localeCompare(b.module_name) || a.lesson_number - b.lesson_number);
+  const modules = Array.from(new Set(ordered.map((item) => item.module_name)));
+  return <div className="surface curriculum-library">
+    {modules.map((moduleName) => {
+      const section = CURRICULUM_SECTIONS.find((item) => moduleNameFor(item) === moduleName);
+      const items = ordered.filter((item) => item.module_name === moduleName);
+      return <section className="library-course" key={moduleName}>
+        <header className="library-course-head">
+          <div>
+            {section && <span className="eyebrow">SECTION {section.roman} · {section.chapters.length} CHAPTERS · {section.totalMinutes} MIN · {section.videoCount} VIDEOS</span>}
+            <h3>{section?.title ?? moduleName}</h3>
+            {section && <><p>{section.subtitle}</p><small>{section.description}</small></>}
+          </div>
+          {section && <span className="price-reference">{section.priceLabel}</span>}
+        </header>
+        {items.map((item) => <div className="library-row editable-library-row" key={item.id}>
+          {props.editingLessonId === item.id ? <div className="title-edit">
+            <input aria-label="Edit lesson title" value={props.editingLessonTitle} onChange={(event) => props.setEditingLessonTitle(event.target.value)} autoFocus/>
+            <div className="title-edit-actions">
+              <button type="button" className="button approve" disabled={props.busy || !props.editingLessonTitle.trim()} onClick={() => props.onSaveTitle(item)}>Save title</button>
+              <button type="button" className="button quiet" disabled={props.busy} onClick={props.onCancelEdit}>Cancel</button>
+            </div>
+          </div> : <div className="library-lesson-info">
+            <b>{item.lesson_number.toString().padStart(2, "0")} · {item.title}</b>
+            <small>{section?.chapters[item.lesson_number - 1]?.minutes ? `${section.chapters[item.lesson_number - 1].minutes} min · ` : ""}{item.is_published ? "Published" : "Unpublished draft"}</small>
+          </div>}
+          {props.editingLessonId !== item.id && <div className="library-row-actions">
+            <button type="button" className="button quiet" disabled={props.busy} onClick={() => props.onStartEdit(item)}>Rename</button>
+            <button type="button" className={"button " + (item.is_published ? "reject" : "approve")} disabled={props.busy} onClick={() => props.onTogglePublish(item)}>{item.is_published ? "Unpublish" : "Publish"}</button>
+          </div>}
+        </div>)}
+      </section>;
+    })}
+  </div>;
+}
+
 function SetupScreen() {
   return <div className="setup"><div className="setup-card"><span className="logo-mark">TC</span><span className="eyebrow">THE TRADE COLLECTIVE</span><h1>Your trading room<br/><em>is taking shape.</em></h1><p>The app code is ready for Supabase connection. Add your Supabase project URL and public anon/publishable key as environment variables in your hosting provider.</p><div className="env"><code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_ANON_KEY</code></div><p className="muted">Then run the SQL migration in <b>supabase/migrations</b>. See SETUP.md for the admin setup steps. Never expose a service-role key in the frontend.</p></div></div>;
 }
