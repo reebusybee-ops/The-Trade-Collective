@@ -4,6 +4,8 @@ import type { User } from "@supabase/supabase-js";
 import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, Clock3, GraduationCap, LockKeyhole, LogOut, ShieldCheck, Users, XCircle } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { CURRICULUM_SECTIONS, moduleNameFor } from "./data/curriculum";
+import { buildLearningPack } from "./data/learningPack";
+import { LessonIllustration, NarratedLesson } from "./components/LessonMedia";
 
 type Profile = { id: string; email: string; display_name: string | null; role: "student" | "admin"; membership_status: "not_submitted" | "pending" | "approved" | "rejected" };
 type AccessRequest = { id: string; user_id: string; vt_uid: string; status: "pending" | "approved" | "rejected"; admin_note: string | null; created_at: string; reviewed_at: string | null };
@@ -13,6 +15,8 @@ type Lesson = {
   is_unlocked?: boolean; passed?: boolean; best_score?: number; attempts?: number;
   quiz_title?: string | null; pass_percentage?: number | null;
   quiz_is_published?: boolean; question_count?: number;
+  video_script?: string | null; video_url?: string | null;
+  visual_type?: string; visual_caption?: string | null;
 };
 type LessonQuiz = { id: string; lesson_id: string; title: string; pass_percentage: number; is_published: boolean };
 type QuizQuestionRow = {
@@ -180,6 +184,82 @@ export default function App() {
     }
     setBusy(false);
   };
+  const importCompleteLearningPack = async () => {
+    if (!supabase || !user) return;
+    const packs = buildLearningPack();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const existingByKey = new Map(lessons.map((lesson) => [`${lesson.module_name}::${lesson.lesson_number}`, lesson]));
+      const newLessons = packs.filter((pack) => !existingByKey.has(`${pack.module_name}::${pack.lesson_number}`));
+      if (newLessons.length) {
+        const { error: insertError } = await supabase.from("lessons").insert(newLessons.map((pack) => ({
+          title: pack.title, summary: pack.summary, module_name: pack.module_name,
+          lesson_number: pack.lesson_number, content_md: pack.content_md,
+          video_script: pack.video_script, visual_type: pack.visual_type,
+          visual_caption: pack.visual_caption, is_published: false, created_by: user.id
+        })));
+        if (insertError) throw insertError;
+      }
+      const updates = packs.flatMap((pack) => {
+        const old = existingByKey.get(`${pack.module_name}::${pack.lesson_number}`);
+        if (!old) return [];
+        const patch: Record<string, unknown> = {};
+        if (!old.content_md) patch.content_md = pack.content_md;
+        if (!old.summary) patch.summary = pack.summary;
+        if (!old.video_script) patch.video_script = pack.video_script;
+        if (!old.visual_type) patch.visual_type = pack.visual_type;
+        if (!old.visual_caption) patch.visual_caption = pack.visual_caption;
+        return Object.keys(patch).length ? [{ id: old.id, patch }] : [];
+      });
+      for (let i = 0; i < updates.length; i += 10) {
+        const batch = updates.slice(i, i + 10);
+        const results = await Promise.all(batch.map((row) => supabase!.from("lessons").update(row.patch).eq("id", row.id)));
+        const failed = results.find((result) => result.error);
+        if (failed?.error) throw failed.error;
+      }
+
+      const { data: lessonRows, error: lessonError } = await supabase.from("lessons").select("id,module_name,lesson_number");
+      if (lessonError) throw lessonError;
+      const lessonIdByKey = new Map((lessonRows ?? []).map((row) => [`${row.module_name}::${row.lesson_number}`, row.id as string]));
+      const { data: existingQuizRows, error: existingQuizError } = await supabase.from("lesson_quizzes").select("id,lesson_id");
+      if (existingQuizError) throw existingQuizError;
+      const quizIdByLesson = new Map((existingQuizRows ?? []).map((row) => [row.lesson_id as string, row.id as string]));
+      const newQuizRows = packs.flatMap((pack) => {
+        const lessonId = lessonIdByKey.get(`${pack.module_name}::${pack.lesson_number}`);
+        return lessonId && !quizIdByLesson.has(lessonId) ? [{
+          lesson_id: lessonId, title: `${pack.title} Quiz`, pass_percentage: 80,
+          is_published: false, created_by: user.id
+        }] : [];
+      });
+      if (newQuizRows.length) {
+        const { error: quizInsertError } = await supabase.from("lesson_quizzes").insert(newQuizRows);
+        if (quizInsertError) throw quizInsertError;
+      }
+      const { data: allQuizzes, error: allQuizError } = await supabase.from("lesson_quizzes").select("id,lesson_id");
+      if (allQuizError) throw allQuizError;
+      const quizIdByLessonUpdated = new Map((allQuizzes ?? []).map((row) => [row.lesson_id as string, row.id as string]));
+      const { data: existingQuestionRows, error: questionError } = await supabase.from("lesson_quiz_questions").select("quiz_id");
+      if (questionError) throw questionError;
+      const quizIdsWithQuestions = new Set((existingQuestionRows ?? []).map((row) => row.quiz_id as string));
+      const seedQuestions = packs.flatMap((pack) => {
+        const lessonId = lessonIdByKey.get(`${pack.module_name}::${pack.lesson_number}`);
+        const quizId = lessonId ? quizIdByLessonUpdated.get(lessonId) : undefined;
+        return quizId && !quizIdsWithQuestions.has(quizId)
+          ? pack.questions.map((question) => ({ ...question, quiz_id: quizId }))
+          : [];
+      });
+      for (let i = 0; i < seedQuestions.length; i += 100) {
+        const { error: questionsInsertError } = await supabase.from("lesson_quiz_questions").insert(seedQuestions.slice(i, i + 100));
+        if (questionsInsertError) throw questionsInsertError;
+      }
+      await loadData(user);
+      setNotice(`Learning pack imported: ${packs.length} chapter lessons, teaching notes, chart diagrams, narrated scripts and five draft quiz questions per chapter. Lessons and quizzes remain unpublished until you review and publish them.`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The learning pack could not be imported. Check that the latest Supabase quiz migration has been run.");
+    }
+    setBusy(false);
+  };
+
   const saveLessonTitle = async (item: Lesson) => {
     if (!supabase || !user) return;
     const title = editingLessonTitle.trim();
@@ -227,8 +307,8 @@ export default function App() {
             {r.status === "pending" && <div className="review-actions"><input aria-label="Admin review note" value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="Optional note"/><button className="button approve" disabled={busy} onClick={() => void review(r, "approved")}><CheckCircle2 size={15}/> Approve</button><button className="button reject" disabled={busy} onClick={() => void review(r, "rejected")}><XCircle size={15}/> Reject</button></div>}
           </div>)}
         </div>
-        <div className="section-title"><div><span className="eyebrow">CONTENT MANAGEMENT</span><h2>Build the learning library</h2></div><button type="button" className="button primary" disabled={busy || missingCurriculumCount === 0} onClick={() => void importCurriculum()}>{busy ? "Working…" : `Import ${missingCurriculumCount} chapter titles`} <ArrowRight size={15}/></button></div>
-        <p className="muted curriculum-note">Import the eight course sections from your references. All chapters start as unpublished drafts. You can rename each title, add notes and learning materials, then publish when ready.</p>
+        <div className="section-title"><div><span className="eyebrow">CONTENT MANAGEMENT</span><h2>Build the learning library</h2></div><div className="library-import-actions"><button type="button" className="button quiet" disabled={busy || missingCurriculumCount === 0} onClick={() => void importCurriculum()}>{busy ? "Working…" : `Import ${missingCurriculumCount} titles`}</button><button type="button" className="button primary" disabled={busy} onClick={() => void importCompleteLearningPack()}>{busy ? "Importing pack…" : "Import complete learning pack"} <ArrowRight size={15}/></button></div>{busy ? "Working…" : `Import ${missingCurriculumCount} chapter titles`} <ArrowRight size={15}/></button></div>
+        <p className="muted curriculum-note">The complete pack adds full chapter notes, hypothetical XAUUSD examples, teaching diagrams, browser-narration scripts and five draft quiz questions per chapter. It fills missing lesson content without replacing existing notes. Review lessons and quizzes before publishing.</p>
         <div className="section-title"><div><span className="eyebrow">CUSTOM CONTENT</span><h2>Add an individual lesson</h2></div></div>
         <form className="surface lesson-form" onSubmit={saveLesson}>
           <label>Lesson title<input value={lessonTitle} onChange={(e) => setLessonTitle(e.target.value)} required placeholder="e.g. Understanding Market Structure"/></label>
