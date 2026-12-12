@@ -9,7 +9,7 @@ A Supabase login/account alone is not enough; this application needs a **project
 3. Wait for the project to finish provisioning.
 4. In **Project Settings → API** (or **Data API / API Keys**, depending on the dashboard layout), copy:
    - Project URL
-   - Public anon key / publishable key
+   - Public publishable key (preferred) or legacy anon key
 5. Do not copy or expose the service_role / secret key.
 
 ## 2. Apply the database migration
@@ -45,7 +45,7 @@ For local development, create a `.env.local` file in the repository root:
 
 ```env
 VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_OR_PUBLISHABLE_KEY
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLIC_PUBLISHABLE_KEY
 ```
 
 Then run:
