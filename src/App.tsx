@@ -280,6 +280,7 @@ function AdminLibrary(props: {
   onSaveTitle: (item: Lesson) => void;
   onTogglePublish: (item: Lesson) => void;
 }) {
+  const [openQuizLessonId, setOpenQuizLessonId] = useState<string | null>(null);
   if (props.lessons.length === 0) return <div className="surface"><p className="empty">No lessons have been added yet. Import the eight-section curriculum above to begin.</p></div>;
   const ordered = [...props.lessons].sort((a, b) => a.module_name.localeCompare(b.module_name) || a.lesson_number - b.lesson_number);
   const modules = Array.from(new Set(ordered.map((item) => item.module_name)));
@@ -296,25 +297,291 @@ function AdminLibrary(props: {
           </div>
           {section && <span className="price-reference">{section.priceLabel}</span>}
         </header>
-        {items.map((item) => <div className="library-row editable-library-row" key={item.id}>
-          {props.editingLessonId === item.id ? <div className="title-edit">
-            <input aria-label="Edit lesson title" value={props.editingLessonTitle} onChange={(event) => props.setEditingLessonTitle(event.target.value)} autoFocus/>
-            <div className="title-edit-actions">
-              <button type="button" className="button approve" disabled={props.busy || !props.editingLessonTitle.trim()} onClick={() => props.onSaveTitle(item)}>Save title</button>
-              <button type="button" className="button quiet" disabled={props.busy} onClick={props.onCancelEdit}>Cancel</button>
+        {items.map((item) => {
+          const quiz = props.quizzes.find((q) => q.lesson_id === item.id) ?? null;
+          const questions = quiz ? props.quizQuestions.filter((q) => q.quiz_id === quiz.id) : [];
+          return <div key={item.id}>
+            <div className="library-row editable-library-row">
+              {props.editingLessonId === item.id ? <div className="title-edit">
+                <input aria-label="Edit lesson title" value={props.editingLessonTitle} onChange={(event) => props.setEditingLessonTitle(event.target.value)} autoFocus/>
+                <div className="title-edit-actions">
+                  <button type="button" className="button approve" disabled={props.busy || !props.editingLessonTitle.trim()} onClick={() => props.onSaveTitle(item)}>Save title</button>
+                  <button type="button" className="button quiet" disabled={props.busy} onClick={props.onCancelEdit}>Cancel</button>
+                </div>
+              </div> : <div className="library-lesson-info">
+                <b>{item.lesson_number.toString().padStart(2, "0")} · {item.title}</b>
+                <small>{section?.chapters[item.lesson_number - 1]?.minutes ? `${section.chapters[item.lesson_number - 1].minutes} min · ` : ""}{item.is_published ? "Published" : "Unpublished draft"} · {quiz ? `${questions.length} quiz questions · ${quiz.is_published ? "Quiz published" : "Quiz draft"}` : "Quiz not created"}</small>
+              </div>}
+              {props.editingLessonId !== item.id && <div className="library-row-actions">
+                <button type="button" className="button quiet" disabled={props.busy} onClick={() => props.onStartEdit(item)}>Rename</button>
+                <button type="button" className="button quiet" disabled={props.busy} onClick={() => setOpenQuizLessonId(openQuizLessonId === item.id ? null : item.id)}>{openQuizLessonId === item.id ? "Close quiz" : "Manage quiz"}</button>
+                <button type="button" className={"button " + (item.is_published ? "reject" : "approve")} disabled={props.busy} onClick={() => props.onTogglePublish(item)}>{item.is_published ? "Unpublish" : "Publish lesson"}</button>
+              </div>}
             </div>
-          </div> : <div className="library-lesson-info">
-            <b>{item.lesson_number.toString().padStart(2, "0")} · {item.title}</b>
-            <small>{section?.chapters[item.lesson_number - 1]?.minutes ? `${section.chapters[item.lesson_number - 1].minutes} min · ` : ""}{item.is_published ? "Published" : "Unpublished draft"}</small>
-          </div>}
-          {props.editingLessonId !== item.id && <div className="library-row-actions">
-            <button type="button" className="button quiet" disabled={props.busy} onClick={() => props.onStartEdit(item)}>Rename</button>
-            <button type="button" className={"button " + (item.is_published ? "reject" : "approve")} disabled={props.busy} onClick={() => props.onTogglePublish(item)}>{item.is_published ? "Unpublish" : "Publish"}</button>
-          </div>}
-        </div>)}
+            {openQuizLessonId === item.id && <QuizManager
+              lesson={item}
+              quiz={quiz}
+              questions={questions}
+              userId={props.userId}
+              onRefresh={props.onRefresh}
+              onNotice={props.onNotice}
+              onError={props.onError}
+            />}
+          </div>;
+        })}
       </section>;
     })}
   </div>;
+}
+
+function QuizManager(props: {
+  lesson: Lesson;
+  quiz: LessonQuiz | null;
+  questions: QuizQuestionRow[];
+  userId: string;
+  onRefresh: () => Promise<void>;
+  onNotice: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  const emptyDraft = () => ({ question_text: "", option_a: "", option_b: "", option_c: "", option_d: "", correct_option: "A" as "A" | "B" | "C" | "D", explanation: "" });
+  const [title, setTitle] = useState(props.quiz?.title ?? `${props.lesson.title} Quiz`);
+  const [passPercentage, setPassPercentage] = useState(String(props.quiz?.pass_percentage ?? 80));
+  const [draft, setDraft] = useState(emptyDraft);
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [localError, setLocalError] = useState("");
+
+  useEffect(() => {
+    setTitle(props.quiz?.title ?? `${props.lesson.title} Quiz`);
+    setPassPercentage(String(props.quiz?.pass_percentage ?? 80));
+    setDraft(emptyDraft());
+    setEditingQuestionId(null);
+    setLocalError("");
+  }, [props.lesson.id, props.quiz?.id]);
+
+  const validPass = Number.isInteger(Number(passPercentage)) && Number(passPercentage) >= 1 && Number(passPercentage) <= 100;
+  const ensureQuiz = async (): Promise<string | null> => {
+    if (!supabase) return null;
+    const settings = { title: title.trim() || `${props.lesson.title} Quiz`, pass_percentage: Number(passPercentage) };
+    if (!validPass) throw new Error("Passing score must be between 1 and 100.");
+    if (props.quiz) {
+      const { error } = await supabase.from("lesson_quizzes").update(settings).eq("id", props.quiz.id);
+      if (error) throw error;
+      return props.quiz.id;
+    }
+    const { data, error } = await supabase.from("lesson_quizzes").insert({
+      lesson_id: props.lesson.id, ...settings, is_published: false, created_by: props.userId
+    }).select("id").single();
+    if (error) throw error;
+    return data.id as string;
+  };
+
+  const saveSettings = async () => {
+    if (!supabase) return;
+    setSaving(true); setLocalError("");
+    try {
+      const id = await ensureQuiz();
+      if (!id) throw new Error("Could not create quiz.");
+      await props.onRefresh();
+      props.onNotice("Quiz settings saved. Add questions, then publish the quiz.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save quiz settings.";
+      setLocalError(message); props.onError(message);
+    }
+    setSaving(false);
+  };
+
+  const saveQuestion = async () => {
+    if (!supabase) return;
+    if (!draft.question_text.trim() || !draft.option_a.trim() || !draft.option_b.trim() || !draft.option_c.trim() || !draft.option_d.trim()) {
+      setLocalError("Enter the question and all four answer choices."); return;
+    }
+    setSaving(true); setLocalError("");
+    try {
+      const quizId = await ensureQuiz();
+      if (!quizId) throw new Error("Could not create quiz.");
+      const payload = {
+        quiz_id: quizId,
+        question_text: draft.question_text.trim(),
+        option_a: draft.option_a.trim(),
+        option_b: draft.option_b.trim(),
+        option_c: draft.option_c.trim(),
+        option_d: draft.option_d.trim(),
+        correct_option: draft.correct_option,
+        explanation: draft.explanation.trim() || null,
+        sort_order: editingQuestionId ? (props.questions.find((q) => q.id === editingQuestionId)?.sort_order ?? props.questions.length + 1) : props.questions.length + 1
+      };
+      const result = editingQuestionId
+        ? await supabase.from("lesson_quiz_questions").update(payload).eq("id", editingQuestionId)
+        : await supabase.from("lesson_quiz_questions").insert(payload);
+      if (result.error) throw result.error;
+      setDraft(emptyDraft()); setEditingQuestionId(null);
+      await props.onRefresh();
+      props.onNotice(editingQuestionId ? "Quiz question updated." : "Question added to quiz.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save question.";
+      setLocalError(message); props.onError(message);
+    }
+    setSaving(false);
+  };
+
+  const editQuestion = (question: QuizQuestionRow) => {
+    setDraft({
+      question_text: question.question_text,
+      option_a: question.option_a, option_b: question.option_b,
+      option_c: question.option_c, option_d: question.option_d,
+      correct_option: question.correct_option, explanation: question.explanation ?? ""
+    });
+    setEditingQuestionId(question.id);
+  };
+
+  const deleteQuestion = async (question: QuizQuestionRow) => {
+    if (!supabase) return;
+    setSaving(true); setLocalError("");
+    const { error } = await supabase.from("lesson_quiz_questions").delete().eq("id", question.id);
+    if (error) { setLocalError(error.message); props.onError(error.message); }
+    else { await props.onRefresh(); props.onNotice("Quiz question removed."); }
+    setSaving(false);
+  };
+
+  const toggleQuizPublish = async () => {
+    if (!supabase || !props.quiz) return;
+    if (!props.quiz.is_published && props.questions.length === 0) {
+      setLocalError("Add at least one question before publishing this quiz."); return;
+    }
+    setSaving(true); setLocalError("");
+    const { error } = await supabase.from("lesson_quizzes").update({ is_published: !props.quiz.is_published }).eq("id", props.quiz.id);
+    if (error) { setLocalError(error.message); props.onError(error.message); }
+    else { await props.onRefresh(); props.onNotice(props.quiz.is_published ? "Quiz unpublished." : "Quiz published. Students must pass it to unlock the next lesson."); }
+    setSaving(false);
+  };
+
+  return <div className="quiz-manager">
+    <div className="quiz-manager-heading">
+      <div><span className="eyebrow">CHAPTER ASSESSMENT</span><h4>{props.quiz?.is_published ? "Quiz is live" : "Quiz builder"}</h4><p>{props.questions.length} questions · Default pass mark 80%. Set the threshold below.</p></div>
+      {props.quiz && <span className={`state ${props.quiz.is_published ? "approved" : "pending"}`}>{props.quiz.is_published ? "PUBLISHED" : "DRAFT"}</span>}
+    </div>
+    {localError && <p className="quiz-inline-error">{localError}</p>}
+    <div className="quiz-settings">
+      <label>Quiz title<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Chapter checkpoint"/></label>
+      <label>Passing score (%)<input type="number" min="1" max="100" value={passPercentage} onChange={(event) => setPassPercentage(event.target.value)}/></label>
+      <button className="button quiet" type="button" disabled={saving || !validPass || !title.trim()} onClick={() => void saveSettings()}>Save settings</button>
+      {props.quiz && <button className={`button ${props.quiz.is_published ? "reject" : "approve"}`} type="button" disabled={saving || (!props.quiz.is_published && props.questions.length === 0)} onClick={() => void toggleQuizPublish()}>{props.quiz.is_published ? "Unpublish quiz" : "Publish quiz"}</button>}
+    </div>
+    <div className="quiz-question-list">
+      {props.questions.map((question, index) => <div className="quiz-question-admin" key={question.id}>
+        <div><b>{index + 1}. {question.question_text}</b><small>A. {question.option_a} · B. {question.option_b} · C. {question.option_c} · D. {question.option_d}</small><small className="correct-answer">Correct answer: {question.correct_option}{question.explanation ? ` · ${question.explanation}` : ""}</small></div>
+        <div className="library-row-actions"><button className="button quiet" type="button" disabled={saving} onClick={() => editQuestion(question)}>Edit</button><button className="button reject" type="button" disabled={saving} onClick={() => void deleteQuestion(question)}>Delete</button></div>
+      </div>)}
+      {props.questions.length === 0 && <p className="muted">No questions added yet. Add the first question below.</p>}
+    </div>
+    <div className="quiz-question-form">
+      <h4>{editingQuestionId ? "Edit question" : "Add a question"}</h4>
+      <label>Question<textarea rows={3} value={draft.question_text} onChange={(event) => setDraft({ ...draft, question_text: event.target.value })} placeholder="Write one clear question."/></label>
+      <div className="quiz-options-grid">
+        <label>Option A<input value={draft.option_a} onChange={(event) => setDraft({ ...draft, option_a: event.target.value })}/></label>
+        <label>Option B<input value={draft.option_b} onChange={(event) => setDraft({ ...draft, option_b: event.target.value })}/></label>
+        <label>Option C<input value={draft.option_c} onChange={(event) => setDraft({ ...draft, option_c: event.target.value })}/></label>
+        <label>Option D<input value={draft.option_d} onChange={(event) => setDraft({ ...draft, option_d: event.target.value })}/></label>
+      </div>
+      <div className="quiz-settings">
+        <label>Correct answer<select value={draft.correct_option} onChange={(event) => setDraft({ ...draft, correct_option: event.target.value as "A" | "B" | "C" | "D" })}><option value="A">Option A</option><option value="B">Option B</option><option value="C">Option C</option><option value="D">Option D</option></select></label>
+        <label>Explanation (optional)<input value={draft.explanation} onChange={(event) => setDraft({ ...draft, explanation: event.target.value })} placeholder="Why is this the correct answer?"/></label>
+      </div>
+      <div className="title-edit-actions">
+        <button className="button primary" type="button" disabled={saving} onClick={() => void saveQuestion()}>{saving ? "Saving…" : editingQuestionId ? "Update question" : "Add question"}</button>
+        {editingQuestionId && <button className="button quiet" type="button" disabled={saving} onClick={() => { setEditingQuestionId(null); setDraft(emptyDraft()); }}>Cancel edit</button>}
+      </div>
+    </div>
+  </div>;
+}
+
+function Student({profile, lessons, onRefresh}: {profile: Profile; lessons: Lesson[]; onRefresh: () => Promise<void>}) {
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+  const [lessonContent, setLessonContent] = useState<string | null>(null);
+  const [contentBusy, setContentBusy] = useState(false);
+  const [activeQuizLessonId, setActiveQuizLessonId] = useState<string | null>(null);
+  const [quiz, setQuiz] = useState<StudentQuizData | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [quizResult, setQuizResult] = useState<QuizResult | null>(null);
+  const [quizBusy, setQuizBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const ordered = [...lessons].sort((a, b) => a.module_name.localeCompare(b.module_name) || a.lesson_number - b.lesson_number);
+  const completed = ordered.filter((lesson) => lesson.passed).length;
+
+  const openLesson = async (lesson: Lesson) => {
+    if (!supabase || !lesson.is_unlocked) return;
+    setContentBusy(true); setActionError(""); setActiveLessonId(lesson.id); setLessonContent(null);
+    const { data, error } = await supabase.rpc("get_lesson_content", { p_lesson_id: lesson.id });
+    if (error) setActionError(error.message);
+    else setLessonContent((data as {content_md?: string | null} | null)?.content_md ?? "No lesson notes have been added yet.");
+    setContentBusy(false);
+  };
+
+  const startQuiz = async (lesson: Lesson) => {
+    if (!supabase || !lesson.is_unlocked || !lesson.quiz_is_published) return;
+    setQuizBusy(true); setActionError(""); setQuizResult(null); setAnswers({});
+    const { data, error } = await supabase.rpc("get_lesson_quiz", { p_lesson_id: lesson.id });
+    if (error) setActionError(error.message);
+    else {
+      setQuiz(data as StudentQuizData);
+      setActiveQuizLessonId(lesson.id);
+    }
+    setQuizBusy(false);
+  };
+
+  const submitQuiz = async () => {
+    if (!supabase || !quiz || !activeQuizLessonId) return;
+    setQuizBusy(true); setActionError("");
+    const p_answers = Object.entries(answers).map(([question_id, answer]) => ({ question_id, answer }));
+    const { data, error } = await supabase.rpc("submit_lesson_quiz", { p_lesson_id: activeQuizLessonId, p_answers });
+    if (error) setActionError(error.message);
+    else {
+      const result = data as QuizResult;
+      setQuizResult(result);
+      if (result.passed) await onRefresh();
+    }
+    setQuizBusy(false);
+  };
+
+  const activeQuizLesson = ordered.find((lesson) => lesson.id === activeQuizLessonId);
+  return <>
+    <div className="intro student-intro"><span className="eyebrow"><CheckCircle2 size={13}/> VERIFIED MEMBER</span><h1>Welcome to your<br/><em>trading floor.</em></h1><p>Your learning path unlocks one chapter at a time. Complete the lesson quiz to continue to the next chapter.</p><span className="member-mark"><GraduationCap size={27}/> MEMBER ACCESS</span></div>
+    <div className="stats"><Stat label="MEMBERSHIP" value={1}/><Stat label="COMPLETED CHAPTERS" value={completed}/><div className="surface stat"><small>MEMBER ACCOUNT</small><strong className="email-stat">{profile.email}</strong></div></div>
+    <div className="section-title"><div><span className="eyebrow">YOUR CURRICULUM</span><h2>Learning library</h2></div><span className="count">{completed} / {ordered.length} COMPLETED</span></div>
+    {actionError && <div className="alert danger"><span>{actionError}</span><button onClick={() => setActionError("")} aria-label="Dismiss"><XCircle size={16}/></button></div>}
+    {ordered.length ? <div className="lesson-grid">{ordered.map((lesson, index) => {
+      const unlocked = Boolean(lesson.is_unlocked);
+      const passed = Boolean(lesson.passed);
+      return <article className={`surface lesson-card ${unlocked ? "lesson-card-open" : "lesson-card-locked"}`} key={lesson.id}>
+        <div className="lesson-no"><span>CHAPTER {String(index + 1).padStart(2, "0")}</span>{passed ? <CheckCircle2 size={17}/> : unlocked ? <BookOpen size={17}/> : <LockKeyhole size={17}/>}</div>
+        <small className="eyebrow">{lesson.module_name}</small><h3>{lesson.title}</h3>
+        <p>{lesson.summary || (unlocked ? "Study this chapter, then pass its checkpoint to continue." : "Complete the previous chapter's quiz to unlock this lesson.")}</p>
+        {passed && <span className="state approved">PASSED · BEST {lesson.best_score ?? 0}%</span>}
+        {!unlocked && <span className="state pending">LOCKED</span>}
+        {unlocked && <div className="student-lesson-actions">
+          <button className="button quiet" type="button" disabled={contentBusy} onClick={() => void openLesson(lesson)}>Open lesson</button>
+          {lesson.quiz_is_published
+            ? <button className="button primary" type="button" disabled={quizBusy} onClick={() => void startQuiz(lesson)}>Take quiz <ArrowRight size={14}/></button>
+            : <small className="muted">Quiz not available yet</small>}
+        </div>}
+        {activeLessonId === lesson.id && <div className="lesson-content-panel"><b>{contentBusy ? "Loading lesson…" : "Lesson notes"}</b>{lessonContent && <pre>{lessonContent}</pre>}</div>}
+      </article>;
+    })}</div> : <div className="surface empty-state"><BookOpen size={23}/><h3>Your first lessons are being prepared.</h3><p>Verified member lessons will appear here once they are published.</p></div>}
+    {quiz && activeQuizLesson && <section className="surface quiz-taking">
+      <div className="quiz-taking-head"><div><span className="eyebrow">CHAPTER CHECKPOINT</span><h2>{quiz.title}</h2><p>Answer every question. You need {quiz.pass_percentage}% to unlock the next lesson.</p></div><button className="button quiet" type="button" onClick={() => { setQuiz(null); setActiveQuizLessonId(null); setQuizResult(null); }}>Close</button></div>
+      {quiz.questions.map((question, index) => <div className="quiz-take-question" key={question.id}>
+        <b>{index + 1}. {question.question}</b>
+        <div className="quiz-take-options">{question.options.map((option) => <label className={`quiz-take-option ${answers[question.id] === option.value ? "selected" : ""}`} key={option.value}><input type="radio" name={question.id} value={option.value} checked={answers[question.id] === option.value} disabled={Boolean(quizResult)} onChange={() => setAnswers({ ...answers, [question.id]: option.value })}/><span>{option.value}. {option.label}</span></label>)}</div>
+      </div>)}
+      {quizResult && <div className={`quiz-result ${quizResult.passed ? "passed" : "retry"}`}><strong>{quizResult.passed ? "Checkpoint passed!" : "Not quite — try again."}</strong><span>Score: {quizResult.score}% · {quizResult.correct_count}/{quizResult.total_questions} correct · Passing score: {quizResult.pass_percentage}%</span><p>{quizResult.passed ? "The next lesson is now unlocked." : "Review the lesson notes and retake the quiz. Your progress is saved when you pass."}</p></div>}
+      <div className="quiz-submit-row">
+        <small className="muted">{Object.keys(answers).length} of {quiz.questions.length} answered</small>
+        {quizResult && !quizResult.passed && <button className="button quiet" type="button" onClick={() => { setAnswers({}); setQuizResult(null); }}>Try again</button>}
+        {!quizResult && <button className="button primary" type="button" disabled={quizBusy || Object.keys(answers).length !== quiz.questions.length} onClick={() => void submitQuiz()}>{quizBusy ? "Submitting…" : "Submit answers"} <ArrowRight size={15}/></button>}
+      </div>
+    </section>}
+  </>;
 }
 
 function SetupScreen() {
