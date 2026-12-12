@@ -259,6 +259,7 @@ declare
   v_correct integer;
   v_score integer;
   v_passed boolean;
+  v_review jsonb;
 begin
   if auth.uid() is null then
     raise exception 'You must be signed in.';
@@ -303,6 +304,22 @@ begin
 
   v_score := round((v_correct::numeric / v_total::numeric) * 100)::integer;
   v_passed := v_score >= v_quiz.pass_percentage;
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'question_id', q.id,
+      'question', q.question_text,
+      'chosen_option', upper(a.item ->> 'answer'),
+      'correct_option', q.correct_option,
+      'is_correct', q.correct_option = upper(a.item ->> 'answer'),
+      'explanation', coalesce(q.explanation, 'Review the lesson notes and compare the correct option with the question criteria.')
+    ) order by q.sort_order, q.created_at
+  ), '[]'::jsonb)
+  into v_review
+  from public.lesson_quiz_questions q
+  join lateral jsonb_array_elements(p_answers) as a(item)
+    on a.item ->> 'question_id' = q.id::text
+  where q.quiz_id = v_quiz.id;
+
 
   insert into public.lesson_progress (
     user_id, lesson_id, passed, latest_score, best_score, attempts, passed_at, updated_at
@@ -323,7 +340,8 @@ begin
     'correct_count', v_correct,
     'total_questions', v_total,
     'pass_percentage', v_quiz.pass_percentage,
-    'passed', v_passed
+    'passed', v_passed,
+    'review', coalesce(v_review, '[]'::jsonb)
   );
 end;
 $$;
