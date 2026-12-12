@@ -261,6 +261,42 @@ export default function App() {
     setBusy(false);
   };
 
+  const publishCompleteCurriculum = async () => {
+    if (!supabase || !user) return;
+    const confirmed = window.confirm("Publish all 112 curriculum lessons and their quizzes? Members will still unlock only one lesson at a time after passing each quiz.");
+    if (!confirmed) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const packs = buildLearningPack();
+      const { data: lessonRows, error: lessonError } = await supabase.from("lessons").select("id,module_name,lesson_number");
+      if (lessonError) throw lessonError;
+      const lessonIdByKey = new Map((lessonRows ?? []).map((row) => [`${row.module_name}::${row.lesson_number}`, row.id as string]));
+      const { data: quizRows, error: quizError } = await supabase.from("lesson_quizzes").select("id,lesson_id");
+      if (quizError) throw quizError;
+      const quizIdByLesson = new Map((quizRows ?? []).map((row) => [row.lesson_id as string, row.id as string]));
+      const lessonIds = packs.map((pack) => lessonIdByKey.get(`${pack.module_name}::${pack.lesson_number}`)).filter((id): id is string => Boolean(id));
+      const quizIds = lessonIds.map((id) => quizIdByLesson.get(id)).filter((id): id is string => Boolean(id));
+      if (lessonIds.length !== packs.length || quizIds.length !== packs.length) {
+        throw new Error("Some course chapters or quizzes are missing. Import the complete learning pack first.");
+      }
+      const { data: questionRows, error: questionsError } = await supabase.from("lesson_quiz_questions").select("quiz_id");
+      if (questionsError) throw questionsError;
+      const questionCounts = new Map<string, number>();
+      for (const row of questionRows ?? []) questionCounts.set(row.quiz_id, (questionCounts.get(row.quiz_id) ?? 0) + 1);
+      const incomplete = quizIds.filter((id) => (questionCounts.get(id) ?? 0) < 5);
+      if (incomplete.length) throw new Error(`${incomplete.length} chapter quizzes have fewer than five questions. Complete those quizzes before publishing the full curriculum.`);
+      const { error: quizPublishError } = await supabase.from("lesson_quizzes").update({ is_published: true }).in("id", quizIds);
+      if (quizPublishError) throw quizPublishError;
+      const { error: lessonPublishError } = await supabase.from("lessons").update({ is_published: true }).in("id", lessonIds);
+      if (lessonPublishError) throw lessonPublishError;
+      await loadData(user);
+      setNotice("The complete 112-chapter curriculum and all of its quizzes are published. Members still progress sequentially by passing each quiz.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to publish the full curriculum.");
+    }
+    setBusy(false);
+  };
+
   const saveLessonTitle = async (item: Lesson) => {
     if (!supabase || !user) return;
     const title = editingLessonTitle.trim();
@@ -308,7 +344,7 @@ export default function App() {
             {r.status === "pending" && <div className="review-actions"><input aria-label="Admin review note" value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="Optional note"/><button className="button approve" disabled={busy} onClick={() => void review(r, "approved")}><CheckCircle2 size={15}/> Approve</button><button className="button reject" disabled={busy} onClick={() => void review(r, "rejected")}><XCircle size={15}/> Reject</button></div>}
           </div>)}
         </div>
-        <div className="section-title"><div><span className="eyebrow">CONTENT MANAGEMENT</span><h2>Build the learning library</h2></div><div className="library-import-actions"><button type="button" className="button quiet" disabled={busy || missingCurriculumCount === 0} onClick={() => void importCurriculum()}>{busy ? "Working…" : `Import ${missingCurriculumCount} titles`}</button><button type="button" className="button primary" disabled={busy} onClick={() => void importCompleteLearningPack()}>{busy ? "Importing pack…" : "Import complete learning pack"} <ArrowRight size={15}/></button></div></div>
+        <div className="section-title"><div><span className="eyebrow">CONTENT MANAGEMENT</span><h2>Build the learning library</h2></div><div className="library-import-actions"><button type="button" className="button approve" disabled={busy || lessons.length === 0} onClick={() => void publishCompleteCurriculum()}>Publish complete curriculum</button><button type="button" className="button quiet" disabled={busy || missingCurriculumCount === 0} onClick={() => void importCurriculum()}>{busy ? "Working…" : `Import ${missingCurriculumCount} titles`}</button><button type="button" className="button primary" disabled={busy} onClick={() => void importCompleteLearningPack()}>{busy ? "Importing pack…" : "Import complete learning pack"} <ArrowRight size={15}/></button></div></div>
         <p className="muted curriculum-note">The complete pack adds full chapter notes, hypothetical XAUUSD examples, teaching diagrams, browser-narration scripts and five draft quiz questions per chapter. It fills missing lesson content without replacing existing notes. Review lessons and quizzes before publishing.</p>
         <div className="section-title"><div><span className="eyebrow">CUSTOM CONTENT</span><h2>Add an individual lesson</h2></div></div>
         <form className="surface lesson-form" onSubmit={saveLesson}>
