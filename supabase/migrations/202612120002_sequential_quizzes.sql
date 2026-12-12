@@ -79,7 +79,8 @@ security definer
 set search_path = public
 as $$
   select
-    exists (
+    (p_user_id = auth.uid() or public.is_admin())
+    and exists (
       select 1 from public.profiles p
       where p.id = p_user_id and p.membership_status = 'approved'
     )
@@ -246,6 +247,7 @@ declare
   v_quiz public.lesson_quizzes%rowtype;
   v_total integer;
   v_answer_rows integer;
+  v_distinct_questions integer;
   v_correct integer;
   v_score integer;
   v_passed boolean;
@@ -279,14 +281,15 @@ begin
   end if;
 
   select count(*)::integer,
+         count(distinct q.id)::integer,
          count(*) filter (where q.correct_option = upper(a.item ->> 'answer'))::integer
-    into v_answer_rows, v_correct
+    into v_answer_rows, v_distinct_questions, v_correct
   from public.lesson_quiz_questions q
   join lateral jsonb_array_elements(p_answers) as a(item)
     on a.item ->> 'question_id' = q.id::text
   where q.quiz_id = v_quiz.id;
 
-  if v_answer_rows <> v_total then
+  if v_answer_rows <> v_total or v_distinct_questions <> v_total then
     raise exception 'Your answer list is invalid. Please reload the quiz and try again.';
   end if;
 
