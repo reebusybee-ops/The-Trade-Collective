@@ -18,7 +18,7 @@ A Supabase login/account alone is not enough; this application needs a **project
 2. Open `supabase/migrations/202612120001_initial_schema.sql` in this repository.
 3. Paste the complete SQL into a new query and run it.
 4. The migration creates the member profiles, referral requests, lesson library, signup trigger, and Row Level Security policies.
-5. After the first migration has been applied, open a **second new query** and run the complete contents of `supabase/migrations/202612120002_sequential_quizzes.sql`. This adds chapter quiz tables, private answer keys, server-side grading, member progress, and sequential lesson unlocks.
+5. After the first migration has been applied, open a **second new query** and run the latest complete contents of `supabase/migrations/202612120002_sequential_quizzes.sql`. This adds chapter quiz tables, private answer keys, server-side grading, member progress, sequential lesson unlocks, narration scripts and chart-illustration fields. If you already ran an earlier version of migration 002, run the latest file again so the new columns and post-submission answer review function are installed; the migration uses safe `IF NOT EXISTS` and `CREATE OR REPLACE` statements.
 
 ## 3. Create your first administrator
 
