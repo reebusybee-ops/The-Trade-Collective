@@ -106,7 +106,7 @@ export function NarratedLesson({ title, script }: { title: string; script?: stri
     setSpeaking(false); setPaused(false);
   };
   return <div className="narration-panel">
-    <div className="narration-copy"><span className="eyebrow">AI-STYLE NARRATED LESSON</span><b>{title}</b><small>Uses your browser's available speech voice. No separate video subscription is required.</small></div>
+    <div className="narration-copy"><span className="eyebrow">BROWSER-VOICE NARRATED LESSON</span><b>{title}</b><small>Uses your browser's available speech voice. No separate video subscription is required.</small></div>
     <div className="narration-actions">
       {!speaking && <button className="button primary" type="button" onClick={play}><Play size={14}/> Play narration</button>}
       {speaking && !paused && <button className="button primary" type="button" onClick={pause}><Pause size={14}/> Pause</button>}
