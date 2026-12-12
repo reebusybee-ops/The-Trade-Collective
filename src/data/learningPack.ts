@@ -120,65 +120,6 @@ const CONCEPTS: Array<{ match: RegExp; concept: Concept }> = [
   }}
 ];
 
-const QUESTION_BANKS: Record<number, Array<Omit<SeedQuestion,"sort_order">>> = {
-1:[
-{question_text:"What determines the useful meaning of a candlestick pattern?",option_a:"Its name alone",option_b:"Its location, preceding move and confirmation",option_c:"The candle colour only",option_d:"The chart background",correct_option:"B",explanation:"A pattern is descriptive. Location, trend, key levels and confirmation determine whether it is relevant."},
-{question_text:"What does the upper shadow represent?",option_a:"The range above the candle's real body up to the high",option_b:"The distance from open to close",option_c:"The next candle's expected high",option_d:"The volume traded at the ask",correct_option:"A",explanation:"The upper shadow extends from the top of the real body to the period's high."},
-{question_text:"A candle closes above its open. What does that tell you?",option_a:"The next candle must rise",option_b:"The market is guaranteed bullish",option_c:"The candle is bullish for that completed interval",option_d:"Sellers placed no orders",correct_option:"C",explanation:"It only describes the relationship between open and close in that interval."},
-{question_text:"Why should a trader wait for the candle to close?",option_a:"A forming candle can change its body and wick before completion",option_b:"The spread disappears at the close",option_c:"All indicators become leading",option_d:"The next candle is already known",correct_option:"A",explanation:"During formation, price can move and change the candle's final shape."},
-{question_text:"Which is the most responsible use of a candle pattern?",option_a:"Increase leverage because the shape looks strong",option_b:"Enter before the close",option_c:"Ignore the stop if the pattern is famous",option_d:"Use a defined trigger, invalidation and position size",correct_option:"D",explanation:"A complete plan includes confirmation, invalidation and risk control."}
-],
-2:[
-{question_text:"What makes a chart pattern more objectively identifiable?",option_a:"A name chosen after the move",option_b:"Clear swing points and boundaries defined before the breakout",option_c:"As many trendlines as possible",option_d:"A prediction from one candle",correct_option:"B",explanation:"Clear boundaries and swing points reduce hindsight drawing and subjective interpretation."},
-{question_text:"What confirms a neckline-based reversal pattern under a close-confirmation method?",option_a:"A wick touching the neckline",option_b:"A moving-average cross only",option_c:"A completed candle closing beyond the neckline",option_d:"A second test of the shoulder",correct_option:"C",explanation:"The specified trigger is a completed close beyond the neckline."},
-{question_text:"A symmetrical triangle is usually treated as:",option_a:"A structure that can break in either direction",option_b:"A guaranteed bullish continuation",option_c:"A guaranteed bearish reversal",option_d:"A signal to enter at the apex",correct_option:"A",explanation:"A bilateral pattern does not establish direction until a boundary is broken."},
-{question_text:"What is a measured-move target?",option_a:"A guaranteed take-profit price",option_b:"The exact next session high",option_c:"A stop based on account size",option_d:"A projection based on a pattern's measured height or distance",correct_option:"D",explanation:"It is a projection method, not a promise that price will reach the level."},
-{question_text:"Why should nearby higher-timeframe levels be checked before taking a breakout?",option_a:"They remove market risk",option_b:"They may obstruct the projected move or cause a reaction",option_c:"They guarantee a retest",option_d:"They determine the correct candle colour",correct_option:"B",explanation:"A nearby opposing level can limit the available target space."}
-],
-3:[
-{question_text:"In a typical uptrend, which swing sequence is expected?",option_a:"Lower highs and lower lows",option_b:"Equal highs with random lows only",option_c:"Higher highs and higher lows",option_d:"No identifiable swings",correct_option:"C",explanation:"Higher highs and higher lows are the conventional structure of an uptrend."},
-{question_text:"What does BOS commonly describe?",option_a:"A break in the direction of the established swing sequence",option_b:"Any wick through a minor candle",option_c:"A volume indicator cross",option_d:"A guaranteed reversal",correct_option:"A",explanation:"BOS is commonly used for a structural break that supports continuation of the existing direction."},
-{question_text:"What does CHoCH commonly flag?",option_a:"A confirmed long-term trend forever",option_b:"A change in spread",option_c:"A candle with no wick",option_d:"An initial break against the prevailing structure",correct_option:"D",explanation:"CHoCH is commonly used for an early structural break against the existing sequence."},
-{question_text:"Why separate internal from external structure?",option_a:"To remove the need for stops",option_b:"A small swing can change without the larger trend changing",option_c:"Internal swings always override higher timeframes",option_d:"External structure only exists on M1",correct_option:"B",explanation:"Small swings can be pullbacks inside a wider trend, so timeframe scale matters."},
-{question_text:"What should be done before using a liquidity sweep as a reversal idea?",option_a:"Assume every stop was triggered",option_b:"Enter as soon as the wick appears",option_c:"Wait for rejection or structural confirmation and define invalidation",option_d:"Ignore the larger trend",correct_option:"C",explanation:"A breach alone cannot distinguish rejection from acceptance; follow-through matters."}
-],
-4:[
-{question_text:"What does RSI above a conventional overbought threshold prove?",option_a:"Price must reverse immediately",option_b:"Momentum has been strong by the RSI calculation; it is not an automatic short",option_c:"A bearish BOS has occurred",option_d:"Volume is falling",correct_option:"B",explanation:"Overbought describes a momentum reading. Strong trends can remain overbought."},
-{question_text:"What is ATR primarily used to describe?",option_a:"Volatility or average range",option_b:"The market's guaranteed direction",option_c:"The exact number of buyers",option_d:"Future support levels",correct_option:"A",explanation:"ATR estimates recent true range and is a volatility measure, not a directional signal."},
-{question_text:"What does MACD compare in its standard form?",option_a:"Two RSI thresholds",option_b:"Yesterday's high and low",option_c:"Two exponential moving averages and a signal average",option_d:"Bid volume and ask volume from all markets",correct_option:"C",explanation:"MACD is built from the difference between two EMAs and a signal line."},
-{question_text:"Why can several oscillators give redundant signals?",option_a:"They all use future prices",option_b:"They remove market volatility",option_c:"They are exchange order books",option_d:"They may transform similar price and momentum inputs",correct_option:"D",explanation:"Adding multiple related oscillators may repeat the same information rather than add independent evidence."},
-{question_text:"What is important when interpreting broker tick volume on a CFD chart?",option_a:"It is identical to total centralized global gold volume",option_b:"It reflects activity on that feed and is not a complete centralized volume record",option_c:"It predicts the next candle direction",option_d:"It replaces price structure",correct_option:"B",explanation:"CFD tick volume is feed-specific and should not be described as a complete global exchange volume record."}
-],
-5:[
-{question_text:"Which is a mandatory rule for a standard Elliott impulse count?",option_a:"Wave 2 must retrace at least 90% of wave 1",option_b:"Wave 4 must always be longer than wave 2",option_c:"Wave 3 must be the shortest wave",option_d:"Wave 2 cannot move beyond the start of wave 1",correct_option:"D",explanation:"A standard impulse count is invalid if wave 2 retraces beyond the origin of wave 1."},
-{question_text:"What does a Fibonacci retracement measure?",option_a:"A pullback's proportion relative to a prior swing",option_b:"The amount of global volume",option_c:"The guaranteed reversal time",option_d:"The spread between bid and ask",correct_option:"A",explanation:"Retracement levels compare the size of a pullback with the measured impulse."},
-{question_text:"What is the usual basic Elliott motive/corrective cycle?",option_a:"Three motive waves and five corrective waves",option_b:"Five motive waves and three corrective waves",option_c:"Four waves in every market phase",option_d:"Seven equal candles",correct_option:"B",explanation:"The basic model describes a five-wave motive move and a three-wave corrective move."},
-{question_text:"Why keep an alternate Elliott count?",option_a:"To guarantee a winning trade",option_b:"To avoid using invalidation",option_c:"Several wave interpretations can fit before price clarifies the structure",option_d:"To make Fibonacci tools unnecessary",correct_option:"C",explanation:"Wave counts are interpretive and may remain ambiguous until later price action resolves them."},
-{question_text:"What is the correct role of a Fibonacci ratio?",option_a:"A guaranteed reversal signal",option_b:"A substitute for a stop-loss",option_c:"Proof of institutional activity",option_d:"A proportional reference that should be checked against structure",correct_option:"D",explanation:"Ratios can help compare swings but do not force a market reaction."}
-],
-6:[
-{question_text:"What makes a candle a stronger order-block candidate in this course framework?",option_a:"It is the last opposing candle before displacement that breaks meaningful structure",option_b:"It is any candle with a long wick",option_c:"It is the largest candle on the chart",option_d:"It appears at a round number",correct_option:"A",explanation:"The structural event and displacement give the candidate its context; a candle shape alone is insufficient."},
-{question_text:"What should be decided before marking order-block zones?",option_a:"The profit target after the trade",option_b:"A consistent rule for the zone's proximal and distal boundaries",option_c:"A different rule for every setup",option_d:"The next candle's direction",correct_option:"B",explanation:"Consistent boundaries make examples and invalidation testable."},
-{question_text:"How should an order block be described?",option_a:"Proof of a bank's resting order",option_b:"A guaranteed support or resistance",option_c:"A discretionary chart zone tied to a defined structural event",option_d:"An official exchange indicator",correct_option:"C",explanation:"Retail chart labels do not prove who placed orders; the zone is a model for analysis."},
-{question_text:"Where should a stop generally be placed in an order-block setup?",option_a:"At a random fixed number of points",option_b:"Where the trade idea is invalidated under the written rules",option_c:"At the entry price every time",option_d:"No stop is needed",correct_option:"B",explanation:"A stop should correspond to a level that invalidates the setup, and position size should reflect its distance."},
-{question_text:"What should a trader do if price decisively invalidates the marked zone?",option_a:"Widen the stop to keep the idea alive",option_b:"Rename it without reviewing the rules",option_c:"Average into the losing position",option_d:"Retire the original premise and reassess",correct_option:"D",explanation:"A failed zone is information. The original idea should be considered invalid under its defined criteria."}
-],
-7:[
-{question_text:"How is a bullish FVG commonly identified?",option_a:"Candle three's low is above candle one's high",option_b:"All three candles close at the same price",option_c:"Candle two has no body",option_d:"A moving average crosses a price line",correct_option:"A",explanation:"The gap lies between candle one's high and candle three's low when those prices do not overlap."},
-{question_text:"What does a liquidity sweep commonly describe?",option_a:"A guaranteed market reversal",option_b:"A brief breach of an obvious level followed by rejection",option_c:"A fixed spread expansion",option_d:"A completed measured move",correct_option:"B",explanation:"The defining feature is the breach followed by rejection; a sustained break and hold is different."},
-{question_text:"Where is buy-side liquidity commonly mapped?",option_a:"Below obvious lows",option_b:"At every moving average",option_c:"Above obvious highs",option_d:"Only inside candle bodies",correct_option:"C",explanation:"Buy-side liquidity is commonly mapped above obvious highs where stops or orders may cluster."},
-{question_text:"Does every FVG have to be filled?",option_a:"Yes, every gap must be revisited",option_b:"Only during London",option_c:"Only on H1",option_d:"No; price may partially fill it, fully fill it or never return",correct_option:"D",explanation:"An FVG is an observed chart area, not a promise that price will revisit it."},
-{question_text:"What is essential before taking an FVG/liquidity entry?",option_a:"A gap name alone",option_b:"A defined context, trigger, invalidation and risk plan",option_c:"The assumption that institutions manipulated price",option_d:"Removing all nearby levels",correct_option:"B",explanation:"The chart concept must be converted into testable entry, exit and risk rules."}
-],
-8:[
-{question_text:"What is Smart Money Concepts best treated as in this course?",option_a:"A verified display of every bank's positions",option_b:"A guaranteed trading signal system",option_c:"A group of chart-reading frameworks that must be defined and tested",option_d:"An exchange-regulated order-flow feed",correct_option:"C",explanation:"SMC is a collection of retail chart-reading frameworks, not direct access to institutional positions."},
-{question_text:"What is premium in a selected dealing range?",option_a:"The upper half above equilibrium",option_b:"The lower half below equilibrium",option_c:"The range's total volume",option_d:"The prior day's close only",correct_option:"A",explanation:"Premium is the upper half of a measured range; discount is the lower half."},
-{question_text:"What is a point of interest (POI) meant to represent?",option_a:"Any candle with a large body",option_b:"A selected area where the trader will watch for a defined setup",option_c:"A guaranteed entry price",option_d:"The exact location of every institutional order",correct_option:"B",explanation:"A POI is a candidate area for observation and confirmation, not an automatic order."},
-{question_text:"What should be checked when using session or killzone timing?",option_a:"That the same clock time applies in every season",option_b:"That a move is guaranteed during the window",option_c:"Only the candle colour",option_d:"The correct timezone, daylight-saving changes and news context",correct_option:"D",explanation:"Session windows depend on timezone and daylight-saving changes, while news can change volatility."},
-{question_text:"What does SMT divergence compare?",option_a:"Two unrelated indicator colours",option_b:"A candle's open and close",option_c:"Related markets' swing behavior for a possible mismatch",option_d:"A broker's leverage and margin",correct_option:"C",explanation:"SMT divergence compares correlated or related instruments; relationships can vary and are not guaranteed."}
-]
-};
-
 function getConcept(title: string, section: number): Concept {
   if (/glossary|reference table|reference guide/i.test(title)) return {
     explanation:"A reference chapter standardizes the language and rules used throughout the course. A useful entry names the concept, lists the observable criteria, states the context where it may matter, and records confirmation and invalidation. A glossary defines terms without promising that a setup will work.",
@@ -292,6 +233,56 @@ ${concept.drill}
 This chapter is part of a structured learning path. Complete the practice task before attempting the checkpoint quiz.`;
 }
 
+function buildChapterQuestions(title: string, concept: Concept): SeedQuestion[] {
+  const make = (question_text: string, correct: string, distractors: string[], order: number): SeedQuestion => {
+    const options = [correct, ...distractors].slice(0,4);
+    const shift = (order - 1) % 4;
+    const rotated = options.map((_, index) => options[(index + shift) % 4]);
+    const correctIndex = rotated.indexOf(correct);
+    return {
+      question_text,
+      option_a: rotated[0], option_b: rotated[1], option_c: rotated[2], option_d: rotated[3],
+      correct_option: (["A","B","C","D"] as const)[correctIndex],
+      explanation: correct,
+      sort_order: order
+    };
+  };
+  const firstExampleSentence = concept.example.split(". ")[0].replace(/\\.$/, "");
+  const firstLimitSentence = concept.limits.split(". ")[0].replace(/\\.$/, "");
+  return [
+    make(
+      `In “${title}”, which action should a trader take first?`,
+      concept.steps[0],
+      [concept.steps[1], concept.steps[2], "Enter immediately before identifying the chart context."],
+      1
+    ),
+    make(
+      `Which statement matches the worked XAUUSD example for “${title}”?`,
+      firstExampleSentence,
+      ["The example proves that the same setup must work on every timeframe.", "The example is a live trade signal that should be copied immediately.", "The example removes the need for an invalidation level."],
+      2
+    ),
+    make(
+      `Which limitation should be remembered when applying “${title}”?`,
+      firstLimitSentence,
+      ["The concept guarantees the next price movement.", "The method removes spread, slippage and execution risk.", "A single successful chart example proves a permanent trading edge."],
+      3
+    ),
+    make(
+      `Which practice exercise is assigned for “${title}”?`,
+      concept.drill,
+      ["Open a live leveraged trade without a written plan.", "Review only winning examples and discard losses.", "Change the identification rules after seeing the outcome."],
+      4
+    ),
+    make(
+      `Which behavior should be avoided while studying “${title}”?`,
+      concept.mistakes[0],
+      ["Use the same written criteria on each example.", "Record both confirming and invalidating evidence.", "Define risk and invalidation before considering an entry."],
+      5
+    )
+  ];
+}
+
 export function buildLearningPack(): LessonPack[] {
   return CURRICULUM_SECTIONS.flatMap(section => section.chapters.map((chapter, index) => {
     const concept = getConcept(chapter.title, section.order);
@@ -308,7 +299,7 @@ export function buildLearningPack(): LessonPack[] {
       video_script: makeNarration(chapter.title, section.title, concept),
       visual_type: visualType,
       visual_caption: `Illustrative ${section.title.toLowerCase()} teaching diagram for “${chapter.title}”. Compare the visual with the written criteria; all sample prices are hypothetical.`,
-      questions: QUESTION_BANKS[section.order].map((item, qIndex) => ({...item, sort_order: qIndex + 1}))
+      questions: buildChapterQuestions(chapter.title, concept)
     };
   }));
 }
