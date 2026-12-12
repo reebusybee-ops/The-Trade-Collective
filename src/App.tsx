@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, Clock3, GraduationCap, LockKeyhole, LogOut, ShieldCheck, Users, XCircle } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
@@ -77,7 +78,7 @@ export default function App() {
   }, [loadData]);
 
   const refresh = async () => { if (!user) return; setBusy(true); await loadData(user); setBusy(false); };
-  const authenticate = async (e: FormEvent) => {
+  const authenticate = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!supabase) return;
     setBusy(true); setError(""); setNotice("");
@@ -93,7 +94,7 @@ export default function App() {
     setBusy(false);
   };
   const signOut = async () => { if (supabase) await supabase.auth.signOut(); };
-  const submitUid = async (e: FormEvent) => {
+  const submitUid = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!supabase || !user) return;
     setBusy(true); setError(""); setNotice("");
@@ -110,7 +111,7 @@ export default function App() {
     else { setNotice("Request " + status + "."); setAdminNote(""); await loadData(user); }
     setBusy(false);
   };
-  const saveLesson = async (e: FormEvent) => {
+  const saveLesson = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!supabase || !user) return;
     const n = Number(lessonNumber);
@@ -172,10 +173,10 @@ function Stat({ label, value }: {label: string; value: number}) {
 function SetupScreen() {
   return <div className="setup"><div className="setup-card"><span className="logo-mark">TC</span><span className="eyebrow">THE TRADE COLLECTIVE</span><h1>Your trading room<br/><em>is taking shape.</em></h1><p>The app code is ready for Supabase connection. Add your Supabase project URL and public anon/publishable key as environment variables in your hosting provider.</p><div className="env"><code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_ANON_KEY</code></div><p className="muted">Then run the SQL migration in <b>supabase/migrations</b>. See SETUP.md for the admin setup steps. Never expose a service-role key in the frontend.</p></div></div>;
 }
-function AuthScreen(props: {mode: "login" | "signup"; setMode: (m: "login" | "signup") => void; name: string; setName: (v: string) => void; email: string; setEmail: (v: string) => void; password: string; setPassword: (v: string) => void; busy: boolean; error: string; notice: string; submit: (e: FormEvent) => void}) {
+function AuthScreen(props: {mode: "login" | "signup"; setMode: (m: "login" | "signup") => void; name: string; setName: (v: string) => void; email: string; setEmail: (v: string) => void; password: string; setPassword: (v: string) => void; busy: boolean; error: string; notice: string; submit: (e: FormEvent<HTMLFormElement>) => void}) {
   return <div className="auth-layout"><section className="auth-visual"><a className="wordmark" href="#"><span className="logo-mark">TC</span><span><b>THE TRADE</b><small>COLLECTIVE</small></span></a><div className="visual-copy"><span className="eyebrow">STRUCTURE. DISCIPLINE. EXECUTION.</span><h1>Trade with<br/><em>intention.</em></h1><p>A focused learning environment for traders committed to understanding the market, refining their process, and building consistency.</p><div className="visual-foot"><span>01 / LEARN</span><span>02 / PRACTICE</span><span>03 / EXECUTE</span></div></div><div className="orb orb-a"/><div className="orb orb-b"/></section><section className="auth-side"><div className="auth-card"><span className="eyebrow">MEMBER ACCESS</span><h2>{props.mode === "login" ? "Welcome back." : "Join the collective."}</h2><p>{props.mode === "login" ? "Sign in to continue your trading education." : "Create an account to begin member verification."}</p>{(props.error || props.notice) && <div className={"alert " + (props.error ? "danger" : "success")}>{props.error || props.notice}</div>}<form className="stack" onSubmit={props.submit}>{props.mode === "signup" && <label>Full name<input value={props.name} onChange={(e) => props.setName(e.target.value)} autoComplete="name" required placeholder="Your name"/></label>}<label>Email address<input type="email" value={props.email} onChange={(e) => props.setEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/></label><label>Password<input type="password" value={props.password} onChange={(e) => props.setPassword(e.target.value)} minLength={8} autoComplete={props.mode === "login" ? "current-password" : "new-password"} required placeholder="At least 8 characters"/></label><button className="button primary full" disabled={props.busy}>{props.busy ? "Please wait…" : props.mode === "login" ? "Sign in" : "Create account"}<ArrowRight size={17}/></button></form><p className="switch">{props.mode === "login" ? "New to the collective?" : "Already have an account?"} <button onClick={() => props.setMode(props.mode === "login" ? "signup" : "login")}>{props.mode === "login" ? "Create an account" : "Sign in"}</button></p><div className="security"><LockKeyhole size={14}/> Account authentication is securely handled by Supabase.</div></div></section></div>;
 }
-function Verification(props: {profile: Profile; latest: AccessRequest | null; uid: string; setUid: (v: string) => void; submit: (e: FormEvent) => void; busy: boolean}) {
+function Verification(props: {profile: Profile; latest: AccessRequest | null; uid: string; setUid: (v: string) => void; submit: (e: FormEvent<HTMLFormElement>) => void; busy: boolean}) {
   const pending = props.latest?.status === "pending" || props.profile.membership_status === "pending";
   const rejected = props.latest?.status === "rejected" || props.profile.membership_status === "rejected";
   return <><div className="intro"><span className="eyebrow">MEMBERSHIP GATEWAY</span><h1>One more step<br/><em>to enter.</em></h1><p>Access to the learning area is reserved for verified members of The Trade Collective.</p></div><div className="verification-grid"><section className="surface verify-card"><span className={"state " + (pending ? "pending" : rejected ? "rejected" : "neutral")}>{pending ? <><Clock3 size={14}/> UNDER REVIEW</> : rejected ? <><XCircle size={14}/> NOT VERIFIED</> : "VERIFICATION REQUIRED"}</span><h2>{pending ? "Your details are with our team." : rejected ? "We couldn't verify this referral." : "Connect your VT Markets account."}</h2><p>{pending ? "Your VT Markets UID was submitted. An administrator will check that the account was registered through the official referral link." : rejected ? (props.latest?.admin_note || "Review your UID and referral registration details, then submit a new request.") : "Enter the UID for the VT Markets account you registered using our referral link. Verification is completed manually by our team."}</p>{!pending && <form className="stack" onSubmit={props.submit}><label>VT Markets UID<input value={props.uid} onChange={(e) => props.setUid(e.target.value)} placeholder="Enter your VT Markets UID" required/></label><button className="button primary" disabled={props.busy || !props.uid.trim()}>{props.busy ? "Submitting…" : "Submit for verification"}<ArrowRight size={16}/></button></form>}</section><aside className="surface process"><span className="eyebrow">HOW IT WORKS</span>{["Create your member account","Submit your VT Markets UID","Our team verifies your referral","Access published lessons"].map((item, i) => <div className="step" key={item}><span>0{i+1}</span><b>{item}</b></div>)}<p className="warning"><CircleAlert size={16}/> Never share your broker password or trading account credentials. Your UID is sufficient for review.</p></aside></div><p className="muted small">Signed in as {props.profile.email}</p></>;
