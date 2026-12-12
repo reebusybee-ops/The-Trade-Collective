@@ -18,6 +18,7 @@ A Supabase login/account alone is not enough; this application needs a **project
 2. Open `supabase/migrations/202612120001_initial_schema.sql` in this repository.
 3. Paste the complete SQL into a new query and run it.
 4. The migration creates the member profiles, referral requests, lesson library, signup trigger, and Row Level Security policies.
+5. After the first migration has been applied, open a **second new query** and run the complete contents of `supabase/migrations/202612120002_sequential_quizzes.sql`. This adds chapter quiz tables, private answer keys, server-side grading, member progress, and sequential lesson unlocks.
 
 ## 3. Create your first administrator
 
@@ -70,8 +71,11 @@ In Supabase **Authentication → URL Configuration**, set the Site URL to your d
 - VT Markets UID submission for manual referral review.
 - Admin-only approval/rejection queue.
 - Membership status sync in the database.
-- Admin lesson drafting and publishing.
-- Published lessons are readable only by approved members and admins.
+- Admin lesson drafting, publishing, and editable chapter titles.
+- Per-chapter quiz builder with four answer options and a configurable passing score (80% default).
+- Server-side quiz grading; correct answers are never sent to student browsers.
+- Sequential chapter unlocks: members must pass the current published chapter quiz before the next published chapter unlocks.
+- Lesson notes and quiz questions are protected by database policies and secure RPC functions.
 
 ## Important referral verification boundary
 
@@ -79,4 +83,4 @@ A submitted VT Markets UID is only a claim to review; it does not prove the acco
 
 ## Remaining production work
 
-This repository currently provides the core portal and database gate. Before public launch, test the complete auth lifecycle, email confirmation, admin promotion, RLS behavior using separate student/admin accounts, and deployed redirects. Add your actual lesson content, charts, videos, quizzes, and downloadable resources before announcing the learning library as complete. Consider changing this GitHub repository to **Private** while it is being developed.
+This repository currently provides the core portal and database gate. Before public launch, test the complete auth lifecycle, email confirmation, admin promotion, RLS behavior using separate student/admin accounts, and deployed redirects. Apply both database migrations, then create and publish the quiz for each lesson. Add your actual lesson content, charts, videos, and downloadable resources before announcing the learning library as complete. Consider changing this GitHub repository to **Private** while it is being developed.
