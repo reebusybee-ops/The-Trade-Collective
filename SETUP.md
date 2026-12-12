@@ -75,7 +75,18 @@ In Supabase **Authentication → URL Configuration**, set the Site URL to your d
 - Per-chapter quiz builder with four answer options and a configurable passing score (80% default).
 - Server-side quiz grading; correct answers are never sent to student browsers.
 - Sequential chapter unlocks: members must pass the current published chapter quiz before the next published chapter unlocks.
+- One-click complete learning-pack import: 112 chapter notes, hypothetical XAUUSD examples, eight chart-diagram styles, narration scripts, and five chapter-specific draft quiz questions per chapter.
+- Free narrated visual lessons use browser speech synthesis; they are not exported MP4 presenter videos and do not require a HeyGen subscription.
 - Lesson notes and quiz questions are protected by database policies and secure RPC functions.
+
+## Import the complete course into the live database
+
+1. Apply migration `202612120002_sequential_quizzes.sql` in Supabase SQL Editor after migration `202612120001_initial_schema.sql`.
+2. Sign in to The Trade Collective as admin and open **Build the learning library**.
+3. Click **Import complete learning pack**. This fills missing content for existing chapter rows and creates missing chapter rows, quiz records, five questions per chapter, narration scripts and illustration metadata. Existing non-empty lesson notes and existing quiz questions are preserved.
+4. Review the draft lessons and quizzes. Publish a quiz and its lesson when ready; the member sequence unlocks one chapter at a time after passing the configured score.
+
+The current in-site narration uses browser-provided speech voices. It does not generate a downloadable video file. Later, an AI presenter video can be attached through the lesson's video URL field without changing the quiz progression.
 
 ## Important referral verification boundary
 
