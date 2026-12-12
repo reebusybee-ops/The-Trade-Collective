@@ -220,3 +220,13 @@ textarea{resize:vertical;line-height:1.65}
 .lesson-prose .lesson-emphasis{color:#a99aff;font-weight:700}
 .lesson-prose-space{height:5px}
 @media(max-width:760px){.library-import-actions{width:100%;justify-content:flex-start}.library-import-actions .button{flex:1}.narration-panel{align-items:flex-start;flex-direction:column}.narration-actions{justify-content:flex-start}}
+
+
+.quiz-answer-review{display:grid;gap:10px}
+.quiz-answer-review h3{font:650 16px Manrope,sans-serif;margin:0 0 2px;color:#eae7f6}
+.quiz-answer-item{display:grid;gap:6px;padding:13px 14px;border-radius:10px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.075)}
+.quiz-answer-item.right{border-left:3px solid #79d6b0}
+.quiz-answer-item.wrong{border-left:3px solid #f0a36b}
+.quiz-answer-item b{font-size:11px;line-height:1.55;color:#e9e5f4}
+.quiz-answer-item small{font:10px "DM Mono",monospace;color:#a8a3b7}
+.quiz-answer-item p{margin:0;color:#b6b1c5;font-size:11px;line-height:1.7}
