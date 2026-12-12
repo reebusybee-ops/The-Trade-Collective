@@ -27,6 +27,7 @@ type QuizQuestionRow = {
 type StudentQuizQuestion = { id: string; question: string; options: { value: string; label: string }[] };
 type StudentQuizData = { quiz_id: string; title: string; pass_percentage: number; questions: StudentQuizQuestion[] };
 type QuizResult = { score: number; correct_count: number; total_questions: number; pass_percentage: number; passed: boolean };
+type LessonMaterial = { content_md?: string | null; video_script?: string | null; video_url?: string | null; visual_type?: string; visual_caption?: string | null };
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -578,7 +579,7 @@ function QuizManager(props: {
 
 function Student({profile, lessons, onRefresh}: {profile: Profile; lessons: Lesson[]; onRefresh: () => Promise<void>}) {
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
-  const [lessonContent, setLessonContent] = useState<string | null>(null);
+  const [lessonContent, setLessonContent] = useState<LessonMaterial | null>(null);
   const [contentBusy, setContentBusy] = useState(false);
   const [activeQuizLessonId, setActiveQuizLessonId] = useState<string | null>(null);
   const [quiz, setQuiz] = useState<StudentQuizData | null>(null);
@@ -594,7 +595,7 @@ function Student({profile, lessons, onRefresh}: {profile: Profile; lessons: Less
     setContentBusy(true); setActionError(""); setActiveLessonId(lesson.id); setLessonContent(null);
     const { data, error } = await supabase.rpc("get_lesson_content", { p_lesson_id: lesson.id });
     if (error) setActionError(error.message);
-    else setLessonContent((data as {content_md?: string | null} | null)?.content_md ?? "No lesson notes have been added yet.");
+    else setLessonContent(data as LessonMaterial | null);
     setContentBusy(false);
   };
 
@@ -645,7 +646,15 @@ function Student({profile, lessons, onRefresh}: {profile: Profile; lessons: Less
             ? <button className="button primary" type="button" disabled={quizBusy} onClick={() => void startQuiz(lesson)}>Take quiz <ArrowRight size={14}/></button>
             : <small className="muted">Quiz not available yet</small>}
         </div>}
-        {activeLessonId === lesson.id && <div className="lesson-content-panel"><b>{contentBusy ? "Loading lesson…" : "Lesson notes"}</b>{lessonContent && <pre>{lessonContent}</pre>}</div>}
+        {activeLessonId === lesson.id && <div className="lesson-content-panel">
+          <b>{contentBusy ? "Loading lesson…" : "Lesson workspace"}</b>
+          {lessonContent && <>
+            {lessonContent.video_url && <div className="lesson-video-frame"><video src={lessonContent.video_url} controls playsInline preload="metadata">Your browser does not support the video element.</video></div>}
+            <LessonIllustration type={lessonContent.visual_type} caption={lessonContent.visual_caption}/>
+            <NarratedLesson title={lesson.title} script={lessonContent.video_script}/>
+            <LessonText content={lessonContent.content_md || "Lesson notes are being prepared."}/>
+          </>}
+        </div>}
       </article>;
     })}</div> : <div className="surface empty-state"><BookOpen size={23}/><h3>Your first lessons are being prepared.</h3><p>Verified member lessons will appear here once they are published.</p></div>}
     {quiz && activeQuizLesson && <section className="surface quiz-taking">
@@ -662,6 +671,21 @@ function Student({profile, lessons, onRefresh}: {profile: Profile; lessons: Less
       </div>
     </section>}
   </>;
+}
+
+function LessonText({content}: {content: string}) {
+  const lines = content.split("\n");
+  return <div className="lesson-prose">{lines.map((line, index) => {
+    if (!line.trim()) return <div className="lesson-prose-space" key={index}/>;
+    if (line.startsWith("# ")) return <h2 key={index}>{line.slice(2)}</h2>;
+    if (line.startsWith("## ")) return <h3 key={index}>{line.slice(3)}</h3>;
+    if (line.startsWith("> ")) return <blockquote key={index}>{line.slice(2)}</blockquote>;
+    if (line.startsWith("- ")) return <p className="lesson-bullet" key={index}>• {line.slice(2)}</p>;
+    const numbered = line.match(/^\d+\.\s+(.*)$/);
+    if (numbered) return <p className="lesson-step" key={index}>{line}</p>;
+    if (line.startsWith("**") && line.endsWith("**")) return <p className="lesson-emphasis" key={index}>{line.replaceAll("**","")}</p>;
+    return <p key={index}>{line}</p>;
+  })}</div>;
 }
 
 function SetupScreen() {
