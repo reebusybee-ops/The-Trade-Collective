@@ -7,7 +7,22 @@ import { CURRICULUM_SECTIONS, moduleNameFor } from "./data/curriculum";
 
 type Profile = { id: string; email: string; display_name: string | null; role: "student" | "admin"; membership_status: "not_submitted" | "pending" | "approved" | "rejected" };
 type AccessRequest = { id: string; user_id: string; vt_uid: string; status: "pending" | "approved" | "rejected"; admin_note: string | null; created_at: string; reviewed_at: string | null };
-type Lesson = { id: string; title: string; summary: string | null; module_name: string; lesson_number: number; content_md: string | null; is_published: boolean };
+type Lesson = {
+  id: string; title: string; summary: string | null; module_name: string;
+  lesson_number: number; content_md: string | null; is_published: boolean;
+  is_unlocked?: boolean; passed?: boolean; best_score?: number; attempts?: number;
+  quiz_title?: string | null; pass_percentage?: number | null;
+  quiz_is_published?: boolean; question_count?: number;
+};
+type LessonQuiz = { id: string; lesson_id: string; title: string; pass_percentage: number; is_published: boolean };
+type QuizQuestionRow = {
+  id: string; quiz_id: string; question_text: string; option_a: string; option_b: string;
+  option_c: string; option_d: string; correct_option: "A" | "B" | "C" | "D";
+  explanation: string | null; sort_order: number;
+};
+type StudentQuizQuestion = { id: string; question: string; options: { value: string; label: string }[] };
+type StudentQuizData = { quiz_id: string; title: string; pass_percentage: number; questions: StudentQuizQuestion[] };
+type QuizResult = { score: number; correct_count: number; total_questions: number; pass_percentage: number; passed: boolean };
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -15,6 +30,8 @@ export default function App() {
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [latestRequest, setLatestRequest] = useState<AccessRequest | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [quizzes, setQuizzes] = useState<LessonQuiz[]>([]);
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,17 +60,27 @@ export default function App() {
     const { data: own } = await supabase.from("access_requests").select("*").eq("user_id", current.id).order("created_at", { ascending: false }).limit(1);
     setLatestRequest((own?.[0] as AccessRequest | undefined) ?? null);
     if (prof.role === "admin") {
-      const [{ data: all }, { data: library }] = await Promise.all([
+      const [{ data: all }, { data: library }, { data: quizRows, error: quizError }, { data: questionRows, error: questionError }] = await Promise.all([
         supabase.from("access_requests").select("*").order("created_at", { ascending: false }),
-        supabase.from("lessons").select("*").order("module_name").order("lesson_number")
+        supabase.from("lessons").select("*").order("module_name").order("lesson_number"),
+        supabase.from("lesson_quizzes").select("*"),
+        supabase.from("lesson_quiz_questions").select("*").order("sort_order")
       ]);
       setRequests((all as AccessRequest[] | null) ?? []);
       setLessons((library as Lesson[] | null) ?? []);
+      setQuizzes((quizRows as LessonQuiz[] | null) ?? []);
+      setQuizQuestions((questionRows as QuizQuestionRow[] | null) ?? []);
+      if (quizError || questionError) setError("Please run the new sequential-quizzes SQL migration in Supabase before managing lesson quizzes.");
     } else if (prof.membership_status === "approved") {
-      const { data: published } = await supabase.from("lessons").select("*").eq("is_published", true).order("module_name").order("lesson_number");
-      setLessons((published as Lesson[] | null) ?? []);
+      const { data: catalog, error: catalogError } = await supabase.rpc("get_member_curriculum");
+      if (catalogError) setError(catalogError.message);
+      setLessons(((catalog as Lesson[] | null) ?? []).map((item) => ({ ...item, content_md: null, is_published: true })));
+      setQuizzes([]);
+      setQuizQuestions([]);
     } else {
       setLessons([]);
+      setQuizzes([]);
+      setQuizQuestions([]);
     }
   }, []);
 
@@ -71,7 +98,7 @@ export default function App() {
       const current = session?.user ?? null;
       setUser(current);
       if (!current) {
-        setProfile(null); setRequests([]); setLatestRequest(null); setLessons([]);
+        setProfile(null); setRequests([]); setLatestRequest(null); setLessons([]); setQuizzes([]); setQuizQuestions([]);
         setLoading(false);
       } else {
         window.setTimeout(() => { void loadData(current); }, 0);
@@ -213,6 +240,12 @@ export default function App() {
         <div className="section-title"><div><span className="eyebrow">PUBLISHING & EDITING</span><h2>Learning library</h2></div><span className="count">{lessons.length} CHAPTERS</span></div>
         <AdminLibrary
           lessons={lessons}
+          quizzes={quizzes}
+          quizQuestions={quizQuestions}
+          userId={user.id}
+          onRefresh={() => loadData(user)}
+          onNotice={setNotice}
+          onError={setError}
           busy={busy}
           editingLessonId={editingLessonId}
           editingLessonTitle={editingLessonTitle}
@@ -222,7 +255,7 @@ export default function App() {
           onSaveTitle={saveLessonTitle}
           onTogglePublish={togglePublish}
         />
-      </section> : profile.membership_status === "approved" ? <Student profile={profile} lessons={lessons} /> : <Verification profile={profile} latest={latestRequest} uid={uid} setUid={setUid} submit={submitUid} busy={busy}/>}
+      </section> : profile.membership_status === "approved" ? <Student profile={profile} lessons={lessons} onRefresh={() => loadData(user)} /> : <Verification profile={profile} latest={latestRequest} uid={uid} setUid={setUid} submit={submitUid} busy={busy}/>}
     </main>
   </div>;
 }
@@ -232,6 +265,12 @@ function Stat({ label, value }: {label: string; value: number}) {
 }
 function AdminLibrary(props: {
   lessons: Lesson[];
+  quizzes: LessonQuiz[];
+  quizQuestions: QuizQuestionRow[];
+  userId: string;
+  onRefresh: () => Promise<void>;
+  onNotice: (message: string) => void;
+  onError: (message: string) => void;
   busy: boolean;
   editingLessonId: string | null;
   editingLessonTitle: string;
