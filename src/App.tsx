@@ -239,14 +239,22 @@ export default function App() {
       const { data: allQuizzes, error: allQuizError } = await supabase.from("lesson_quizzes").select("id,lesson_id");
       if (allQuizError) throw allQuizError;
       const quizIdByLessonUpdated = new Map((allQuizzes ?? []).map((row) => [row.lesson_id as string, row.id as string]));
-      const { data: existingQuestionRows, error: questionError } = await supabase.from("lesson_quiz_questions").select("quiz_id");
+      const { data: existingQuestionRows, error: questionError } = await supabase.from("lesson_quiz_questions").select("quiz_id,sort_order");
       if (questionError) throw questionError;
-      const quizIdsWithQuestions = new Set((existingQuestionRows ?? []).map((row) => row.quiz_id as string));
+      const questionCounts = new Map<string, { count: number; maxOrder: number }>();
+      for (const row of existingQuestionRows ?? []) {
+        const current = questionCounts.get(row.quiz_id) ?? { count: 0, maxOrder: 0 };
+        questionCounts.set(row.quiz_id, { count: current.count + 1, maxOrder: Math.max(current.maxOrder, row.sort_order ?? 0) });
+      }
       const seedQuestions = packs.flatMap((pack) => {
         const lessonId = lessonIdByKey.get(`${pack.module_name}::${pack.lesson_number}`);
         const quizId = lessonId ? quizIdByLessonUpdated.get(lessonId) : undefined;
-        return quizId && !quizIdsWithQuestions.has(quizId)
-          ? pack.questions.map((question) => ({ ...question, quiz_id: quizId }))
+        const existing = quizId ? questionCounts.get(quizId) ?? { count: 0, maxOrder: 0 } : { count: 5, maxOrder: 0 };
+        const missing = Math.max(0, 5 - existing.count);
+        return quizId && missing
+          ? pack.questions.slice(existing.count, existing.count + missing).map((question, index) => ({
+              ...question, quiz_id: quizId, sort_order: existing.maxOrder + index + 1
+            }))
           : [];
       });
       for (let i = 0; i < seedQuestions.length; i += 100) {
@@ -702,11 +710,16 @@ function Student({profile, lessons, onRefresh}: {profile: Profile; lessons: Less
       {quizResult && <div className={`quiz-result ${quizResult.passed ? "passed" : "retry"}`}><strong>{quizResult.passed ? "Checkpoint passed!" : "Not quite — try again."}</strong><span>Score: {quizResult.score}% · {quizResult.correct_count}/{quizResult.total_questions} correct · Passing score: {quizResult.pass_percentage}%</span><p>{quizResult.passed ? "The next lesson is now unlocked." : "Review the lesson notes and retake the quiz. Your progress is saved when you pass."}</p></div>}
       {quizResult?.review && <div className="quiz-answer-review">
         <h3>Answer review</h3>
-        {quizResult.review.map((item, index) => <div className={`quiz-answer-item ${item.is_correct ? "right" : "wrong"}`} key={item.question_id}>
-          <b>{index + 1}. {item.question}</b>
-          <small>Your answer: {item.chosen_option} · Correct answer: {item.correct_option}</small>
-          <p>{item.explanation}</p>
-        </div>)}
+        {quizResult.review.map((item, index) => {
+          const question = quiz.questions.find((candidate) => candidate.id === item.question_id);
+          const chosenLabel = question?.options.find((option) => option.value === item.chosen_option)?.label ?? "";
+          const correctLabel = question?.options.find((option) => option.value === item.correct_option)?.label ?? "";
+          return <div className={`quiz-answer-item ${item.is_correct ? "right" : "wrong"}`} key={item.question_id}>
+            <b>{index + 1}. {item.question}</b>
+            <small>Your answer: {item.chosen_option}. {chosenLabel} · Correct: {item.correct_option}. {correctLabel}</small>
+            <p>{item.explanation}</p>
+          </div>;
+        })}
       </div>}
       <div className="quiz-submit-row">
         <small className="muted">{Object.keys(answers).length} of {quiz.questions.length} answered</small>
